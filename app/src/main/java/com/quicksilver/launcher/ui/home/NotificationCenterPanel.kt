@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.data.NotificationRepository
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.NotificationItem
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
@@ -52,7 +53,7 @@ import java.util.Locale
 fun NotificationCenterPanel(
     notifications: List<NotificationItem>,
     hasPermission: Boolean,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onOpenNotification: (NotificationItem) -> Unit,
     onDismissNotification: (String) -> Unit,
     onClearAll: () -> Unit,
@@ -183,7 +184,7 @@ fun NotificationCenterPanel(
                         ) { item ->
                             SwipeableNotificationCard(
                                 item = item,
-                                monochromeIcons = monochromeIcons,
+                                iconColorMode = iconColorMode,
                                 onOpen = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onOpenNotification(item)
@@ -205,7 +206,7 @@ fun NotificationCenterPanel(
 @Composable
 private fun SwipeableNotificationCard(
     item: NotificationItem,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -245,7 +246,7 @@ private fun SwipeableNotificationCard(
     ) {
         NotificationCardRow(
             item = item,
-            monochromeIcons = monochromeIcons,
+            iconColorMode = iconColorMode,
             onOpen = onOpen,
             onDismiss = onDismiss
         )
@@ -255,7 +256,7 @@ private fun SwipeableNotificationCard(
 @Composable
 private fun NotificationCardRow(
     item: NotificationItem,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onOpen: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -284,7 +285,7 @@ private fun NotificationCardRow(
             AppGlyph(
                 drawable = item.appIcon,
                 label = item.appName,
-                monochrome = monochromeIcons,
+                iconColorMode = iconColorMode,
                 size = 20.dp
             )
         }

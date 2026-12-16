@@ -59,7 +59,13 @@ object QuicksilverColors {
     var DividerCobalt by mutableStateOf(Color(0x448AA8FF))
         private set
 
-    fun applyTheme(preset: ThemePreset, customHue: Float, darkMode: Boolean = false) {
+    fun applyTheme(
+        preset: ThemePreset,
+        customHue: Float,
+        customSaturation: Float = 0.72f,
+        customValue: Float = 0.86f,
+        darkMode: Boolean = false
+    ) {
         if (darkMode) {
             ChromeHighlight = Color(0xFFC7D2E8)
             ChromeBright = Color(0xFF94A1BD)
@@ -135,31 +141,33 @@ object QuicksilverColors {
             }
             ThemePreset.CUSTOM -> {
                 val h = customHue.coerceIn(0f, 360f)
+                val s = customSaturation.coerceIn(0f, 1f)
+                val v = customValue.coerceIn(0.22f, 1f)
                 if (darkMode) {
-                    val spec = Color.hsv(h, 0.52f, 0.88f)
-                    CobaltDeep = Color.hsv(h, 0.82f, 0.10f)
-                    CobaltPanel = Color.hsv(h, 0.78f, 0.24f)
-                    CobaltMid = Color.hsv(h, 0.74f, 0.38f)
-                    CobaltGlow = Color.hsv(h, 0.70f, 0.62f)
+                    val spec = Color.hsv(h, (s * 0.72f).coerceIn(0f, 1f), (v * 0.92f).coerceAtLeast(0.42f))
+                    CobaltDeep = Color.hsv(h, (s * 1.05f).coerceIn(0f, 1f), (v * 0.14f).coerceIn(0.06f, 0.16f))
+                    CobaltPanel = Color.hsv(h, (s * 1.02f).coerceIn(0f, 1f), (v * 0.30f).coerceIn(0.12f, 0.32f))
+                    CobaltMid = Color.hsv(h, s, (v * 0.46f).coerceIn(0.20f, 0.48f))
+                    CobaltGlow = Color.hsv(h, s, (v * 0.72f).coerceIn(0.30f, 0.74f))
                     CobaltSpecular = spec
-                    CobaltIce = Color.hsv(h, 0.28f, 0.94f)
-                    WallpaperScrim = Color.hsv(h, 0.78f, 0.06f).copy(alpha = 0.72f)
-                    TextSecondary = Color.hsv(h, 0.30f, 0.86f)
-                    TextMuted = Color.hsv(h, 0.38f, 0.62f)
-                    ActiveRowHighlight = Color.hsv(h, 0.74f, 0.50f)
+                    CobaltIce = Color.hsv(h, (s * 0.36f).coerceIn(0f, 1f), 0.95f)
+                    WallpaperScrim = Color.hsv(h, s, 0.06f).copy(alpha = 0.72f)
+                    TextSecondary = Color.hsv(h, (s * 0.40f).coerceIn(0f, 1f), 0.88f)
+                    TextMuted = Color.hsv(h, (s * 0.50f).coerceIn(0f, 1f), 0.64f)
+                    ActiveRowHighlight = Color.hsv(h, s, (v * 0.58f).coerceIn(0.25f, 0.60f))
                     DividerCobalt = spec.copy(alpha = 0.27f)
                 } else {
-                    val spec = Color.hsv(h, 0.46f, 1.0f)
-                    CobaltDeep = Color.hsv(h, 0.80f, 0.28f)
-                    CobaltPanel = Color.hsv(h, 0.76f, 0.52f)
-                    CobaltMid = Color.hsv(h, 0.72f, 0.66f)
-                    CobaltGlow = Color.hsv(h, 0.68f, 0.86f)
+                    val spec = Color.hsv(h, (s * 0.64f).coerceIn(0f, 1f), 1.0f)
+                    CobaltDeep = Color.hsv(h, (s * 1.08f).coerceIn(0f, 1f), (v * 0.34f).coerceIn(0.14f, 0.36f))
+                    CobaltPanel = Color.hsv(h, (s * 1.02f).coerceIn(0f, 1f), (v * 0.62f).coerceIn(0.26f, 0.64f))
+                    CobaltMid = Color.hsv(h, s, (v * 0.78f).coerceIn(0.34f, 0.80f))
+                    CobaltGlow = Color.hsv(h, s, v)
                     CobaltSpecular = spec
-                    CobaltIce = Color.hsv(h, 0.22f, 1.0f)
-                    WallpaperScrim = Color.hsv(h, 0.75f, 0.14f).copy(alpha = 0.34f)
-                    TextSecondary = Color.hsv(h, 0.26f, 0.94f)
-                    TextMuted = Color.hsv(h, 0.34f, 0.76f)
-                    ActiveRowHighlight = Color.hsv(h, 0.72f, 0.78f)
+                    CobaltIce = Color.hsv(h, (s * 0.30f).coerceIn(0f, 1f), 1.0f)
+                    WallpaperScrim = Color.hsv(h, s, 0.14f).copy(alpha = 0.34f)
+                    TextSecondary = Color.hsv(h, (s * 0.36f).coerceIn(0f, 1f), 0.94f)
+                    TextMuted = Color.hsv(h, (s * 0.46f).coerceIn(0f, 1f), 0.76f)
+                    ActiveRowHighlight = Color.hsv(h, s, (v * 0.90f).coerceIn(0.36f, 0.92f))
                     DividerCobalt = spec.copy(alpha = 0.27f)
                 }
             }

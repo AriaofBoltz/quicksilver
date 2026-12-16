@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.model.AppInfo
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.SearchGlyphIcon
 import com.quicksilver.launcher.ui.components.drawCoreCaustics
@@ -62,7 +63,7 @@ import kotlin.math.sin
 @Composable
 fun RadialChromeHub(
     radialApps: List<AppInfo?>,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onLaunchApp: (AppInfo) -> Unit,
     onEditSlot: (Int) -> Unit,
     onCenterCoreTap: () -> Unit,
@@ -319,7 +320,7 @@ fun RadialChromeHub(
                         AppGlyph(
                             drawable = app.icon,
                             label = app.label,
-                            monochrome = monochromeIcons,
+                            iconColorMode = iconColorMode,
                             size = 28.dp
                         )
                     } else {

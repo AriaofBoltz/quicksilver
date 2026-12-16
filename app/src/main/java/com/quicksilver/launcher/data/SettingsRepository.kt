@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.quicksilver.launcher.model.BackdropMode
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.ThemePreset
 import kotlinx.coroutines.flow.Flow
@@ -25,11 +26,14 @@ class SettingsRepository(private val context: Context) {
         val BACKDROP_MODE = stringPreferencesKey("backdrop_mode")
         val THEME_PRESET = stringPreferencesKey("theme_preset")
         val CUSTOM_COLOR_HUE = floatPreferencesKey("custom_color_hue")
+        val CUSTOM_COLOR_SATURATION = floatPreferencesKey("custom_color_saturation")
+        val CUSTOM_COLOR_VALUE = floatPreferencesKey("custom_color_value")
         val DARK_MODE_ENABLED = booleanPreferencesKey("dark_mode_enabled")
         val AUTO_DARK_MODE_SCHEDULE = booleanPreferencesKey("auto_dark_mode_schedule")
         val CUSTOM_STATUS_BAR = booleanPreferencesKey("custom_status_bar_enabled")
         val CUSTOM_QUICK_ACCESS = booleanPreferencesKey("custom_quick_access_enabled")
         val CUSTOM_NOTIFICATIONS = booleanPreferencesKey("custom_notifications_enabled")
+        val ICON_COLOR_MODE = stringPreferencesKey("icon_color_mode")
         val MONOCHROME_ICONS = booleanPreferencesKey("monochrome_icons")
         val SHOW_DRAWER_ICONS = booleanPreferencesKey("show_drawer_icons")
         val AUTO_LAUNCH_SINGLE = booleanPreferencesKey("auto_launch_single_match")
@@ -47,6 +51,16 @@ class SettingsRepository(private val context: Context) {
         } ?: ThemePreset.COBALT
 
         val customHue = (prefs[Keys.CUSTOM_COLOR_HUE] ?: 228f).coerceIn(0f, 360f)
+        val customSat = (prefs[Keys.CUSTOM_COLOR_SATURATION] ?: 0.72f).coerceIn(0f, 1f)
+        val customVal = (prefs[Keys.CUSTOM_COLOR_VALUE] ?: 0.86f).coerceIn(0.15f, 1f)
+
+        val iconMode = prefs[Keys.ICON_COLOR_MODE]?.let { name ->
+            IconColorMode.entries.firstOrNull { it.name == name }
+        } ?: if (prefs[Keys.MONOCHROME_ICONS] == false) {
+            IconColorMode.ORIGINAL
+        } else {
+            IconColorMode.SILVER
+        }
 
         val slots = (0 until 8).map { i ->
             prefs[Keys.radialSlot(i)]?.takeIf { it.isNotBlank() }
@@ -56,12 +70,14 @@ class SettingsRepository(private val context: Context) {
             backdropMode = backdrop,
             themePreset = themePreset,
             customColorHue = customHue,
+            customColorSaturation = customSat,
+            customColorValue = customVal,
             darkModeEnabled = prefs[Keys.DARK_MODE_ENABLED] ?: false,
             autoDarkModeSchedule = prefs[Keys.AUTO_DARK_MODE_SCHEDULE] ?: false,
             customStatusBarEnabled = prefs[Keys.CUSTOM_STATUS_BAR] ?: true,
             customQuickAccessEnabled = prefs[Keys.CUSTOM_QUICK_ACCESS] ?: true,
             customNotificationsEnabled = prefs[Keys.CUSTOM_NOTIFICATIONS] ?: true,
-            monochromeIcons = prefs[Keys.MONOCHROME_ICONS] ?: true,
+            iconColorMode = iconMode,
             showDrawerIcons = prefs[Keys.SHOW_DRAWER_ICONS] ?: false,
             autoLaunchSingleMatch = prefs[Keys.AUTO_LAUNCH_SINGLE] ?: true,
             radialSlotCount = (prefs[Keys.RADIAL_SLOT_COUNT] ?: 6).coerceIn(6, 8),
@@ -77,8 +93,12 @@ class SettingsRepository(private val context: Context) {
         context.quicksilverDataStore.edit { it[Keys.THEME_PRESET] = preset.name }
     }
 
-    suspend fun setCustomColorHue(hue: Float) {
-        context.quicksilverDataStore.edit { it[Keys.CUSTOM_COLOR_HUE] = hue.coerceIn(0f, 360f) }
+    suspend fun setCustomColor(hue: Float, saturation: Float, value: Float) {
+        context.quicksilverDataStore.edit {
+            it[Keys.CUSTOM_COLOR_HUE] = hue.coerceIn(0f, 360f)
+            it[Keys.CUSTOM_COLOR_SATURATION] = saturation.coerceIn(0f, 1f)
+            it[Keys.CUSTOM_COLOR_VALUE] = value.coerceIn(0.15f, 1f)
+        }
     }
 
     suspend fun setDarkModeEnabled(enabled: Boolean) {
@@ -101,8 +121,8 @@ class SettingsRepository(private val context: Context) {
         context.quicksilverDataStore.edit { it[Keys.CUSTOM_NOTIFICATIONS] = enabled }
     }
 
-    suspend fun setMonochromeIcons(enabled: Boolean) {
-        context.quicksilverDataStore.edit { it[Keys.MONOCHROME_ICONS] = enabled }
+    suspend fun setIconColorMode(mode: IconColorMode) {
+        context.quicksilverDataStore.edit { it[Keys.ICON_COLOR_MODE] = mode.name }
     }
 
     suspend fun setShowDrawerIcons(enabled: Boolean) {

@@ -4,8 +4,7 @@ import androidx.compose.runtime.Immutable
 
 enum class BackdropMode(val displayName: String) {
     WALLPAPER_SCRIM("System Wallpaper"),
-    STEEL_Y2K("Steel Y2K"),
-    OLED_DARK("OLED Dark")
+    STEEL_Y2K("Steel Y2K")
 }
 
 enum class ThemePreset(val displayName: String) {
@@ -14,17 +13,25 @@ enum class ThemePreset(val displayName: String) {
     CUSTOM("CUSTOM")
 }
 
+enum class IconColorMode(val displayName: String) {
+    SILVER("SILVER"),
+    THEME("THEME"),
+    ORIGINAL("ORIGINAL")
+}
+
 @Immutable
 data class LauncherSettings(
     val backdropMode: BackdropMode = BackdropMode.WALLPAPER_SCRIM,
     val themePreset: ThemePreset = ThemePreset.COBALT,
     val customColorHue: Float = 228f,
+    val customColorSaturation: Float = 0.72f,
+    val customColorValue: Float = 0.86f,
     val darkModeEnabled: Boolean = false,
     val autoDarkModeSchedule: Boolean = false,
     val customStatusBarEnabled: Boolean = true,
     val customQuickAccessEnabled: Boolean = true,
     val customNotificationsEnabled: Boolean = true,
-    val monochromeIcons: Boolean = true,
+    val iconColorMode: IconColorMode = IconColorMode.SILVER,
     val showDrawerIcons: Boolean = false,
     val autoLaunchSingleMatch: Boolean = true,
     val radialSlotCount: Int = 6,

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quicksilver.launcher.model.AppInfo
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
@@ -70,7 +71,7 @@ fun PlaylistAppDrawer(
     searchQuery: String,
     focusSearchOnOpen: Boolean,
     showDrawerIcons: Boolean,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onSearchQueryChange: (String) -> Unit,
     onLaunchApp: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
@@ -200,7 +201,7 @@ fun PlaylistAppDrawer(
                                         index = index + 1,
                                         app = app,
                                         showIcon = showDrawerIcons,
-                                        monochromeIcons = monochromeIcons,
+                                        iconColorMode = iconColorMode,
                                         isTopSearchMatch = searchQuery.isNotBlank() && index == 0,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -339,7 +340,7 @@ private fun PlaylistAppRow(
     index: Int,
     app: AppInfo,
     showIcon: Boolean,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     isTopSearchMatch: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -372,7 +373,7 @@ private fun PlaylistAppRow(
             AppGlyph(
                 drawable = app.icon,
                 label = app.label,
-                monochrome = monochromeIcons,
+                iconColorMode = iconColorMode,
                 size = 20.dp
             )
             Spacer(modifier = Modifier.width(10.dp))

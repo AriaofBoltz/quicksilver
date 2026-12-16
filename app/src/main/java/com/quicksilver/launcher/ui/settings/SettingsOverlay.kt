@@ -12,9 +12,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,21 +47,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.BuildConfig
 import com.quicksilver.launcher.model.BackdropMode
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
 import com.quicksilver.launcher.model.ThemePreset
@@ -81,13 +89,13 @@ fun SettingsOverlay(
     mediaState: MediaState,
     onBackdropModeChange: (BackdropMode) -> Unit,
     onThemePresetChange: (ThemePreset) -> Unit,
-    onCustomColorHueChange: (Float) -> Unit,
+    onCustomColorChange: (Float, Float, Float) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onAutoDarkModeScheduleChange: (Boolean) -> Unit,
     onCustomStatusBarChange: (Boolean) -> Unit,
     onCustomQuickAccessChange: (Boolean) -> Unit,
     onCustomNotificationsChange: (Boolean) -> Unit,
-    onMonochromeIconsChange: (Boolean) -> Unit,
+    onIconColorModeChange: (IconColorMode) -> Unit,
     onShowDrawerIconsChange: (Boolean) -> Unit,
     onAutoLaunchChange: (Boolean) -> Unit,
     onRadialSlotCountChange: (Int) -> Unit,
@@ -233,8 +241,8 @@ fun SettingsOverlay(
                                                 ThemePreset.ORANGE -> Color(0xFFE86A1E)
                                                 ThemePreset.CUSTOM -> Color.hsv(
                                                     settings.customColorHue.coerceIn(0f, 360f),
-                                                    0.72f,
-                                                    0.90f
+                                                    settings.customColorSaturation.coerceIn(0f, 1f),
+                                                    settings.customColorValue.coerceIn(0.22f, 1f)
                                                 )
                                             }
                                             SelectablePillChip(
@@ -253,9 +261,11 @@ fun SettingsOverlay(
                                     AnimatedVisibility(visible = settings.themePreset == ThemePreset.CUSTOM) {
                                         Column {
                                             Spacer(modifier = Modifier.height(10.dp))
-                                            CustomHuePicker(
+                                            SquareColorPicker(
                                                 hue = settings.customColorHue,
-                                                onHueChange = onCustomColorHueChange
+                                                saturation = settings.customColorSaturation,
+                                                value = settings.customColorValue,
+                                                onColorChange = onCustomColorChange
                                             )
                                         }
                                     }
@@ -295,14 +305,13 @@ fun SettingsOverlay(
                                 SettingsSectionCard(title = "BACKDROP SURFACE") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         BackdropMode.entries.forEach { mode ->
                                             SelectablePillChip(
                                                 text = when (mode) {
                                                     BackdropMode.WALLPAPER_SCRIM -> "WALLPAPER"
-                                                    BackdropMode.STEEL_Y2K -> "STEEL"
-                                                    BackdropMode.OLED_DARK -> "OLED"
+                                                    BackdropMode.STEEL_Y2K -> "STEEL Y2K"
                                                 },
                                                 selected = settings.backdropMode == mode,
                                                 onClick = {
@@ -317,12 +326,28 @@ fun SettingsOverlay(
 
                                 // Icons Card
                                 SettingsSectionCard(title = "ICONOGRAPHY") {
-                                    SettingSwitchRow(
-                                        title = "Silver Monochrome Icons",
-                                        subtitle = "Tint radial, drawer & notification icons",
-                                        checked = settings.monochromeIcons,
-                                        onToggle = { onMonochromeIconsChange(!settings.monochromeIcons) }
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        IconColorMode.entries.forEach { mode ->
+                                            val dotColor = when (mode) {
+                                                IconColorMode.SILVER -> QuicksilverColors.ChromeHighlight
+                                                IconColorMode.THEME -> QuicksilverColors.CobaltSpecular
+                                                IconColorMode.ORIGINAL -> null
+                                            }
+                                            SelectablePillChip(
+                                                text = mode.displayName,
+                                                selected = settings.iconColorMode == mode,
+                                                dotColor = dotColor,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onIconColorModeChange(mode)
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
                                     CardItemDivider()
                                     SettingSwitchRow(
                                         title = "Playlist Drawer Icons",
@@ -664,66 +689,145 @@ private fun SettingActionRow(
 }
 
 @Composable
-private fun CustomHuePicker(
+private fun SquareColorPicker(
     hue: Float,
-    onHueChange: (Float) -> Unit
+    saturation: Float,
+    value: Float,
+    onColorChange: (Float, Float, Float) -> Unit
 ) {
-    var widthPx by remember { mutableIntStateOf(1) }
+    val latestHue by rememberUpdatedState(hue.coerceIn(0f, 360f))
+    val latestSat by rememberUpdatedState(saturation.coerceIn(0f, 1f))
+    val latestVal by rememberUpdatedState(value.coerceIn(0.15f, 1f))
+    val latestOnChange by rememberUpdatedState(onColorChange)
+
+    var squareSize by remember { mutableStateOf(IntSize(1, 1)) }
+    var hueBarWidth by remember { mutableIntStateOf(1) }
+
+    val pureHueColor = Color.hsv(latestHue, 1f, 1f)
+    val selectedColor = Color.hsv(latestHue, latestSat, latestVal)
+    val hexString = remember(selectedColor) {
+        String.format("#%06X", 0xFFFFFF and selectedColor.toArgb())
+    }
+
     val spectrumColors = remember {
         listOf(
-            Color.hsv(0f, 0.85f, 0.95f),
-            Color.hsv(60f, 0.85f, 0.95f),
-            Color.hsv(120f, 0.85f, 0.95f),
-            Color.hsv(180f, 0.85f, 0.95f),
-            Color.hsv(240f, 0.85f, 0.95f),
-            Color.hsv(300f, 0.85f, 0.95f),
-            Color.hsv(360f, 0.85f, 0.95f)
+            Color.hsv(0f, 1f, 1f),
+            Color.hsv(60f, 1f, 1f),
+            Color.hsv(120f, 1f, 1f),
+            Color.hsv(180f, 1f, 1f),
+            Color.hsv(240f, 1f, 1f),
+            Color.hsv(300f, 1f, 1f),
+            Color.hsv(360f, 1f, 1f)
         )
     }
+
+    val squareShape = RoundedCornerShape(12.dp)
     val pillShape = RoundedCornerShape(10.dp)
 
-    Row(
+    fun updateFromSquare(offset: Offset) {
+        val w = squareSize.width.coerceAtLeast(1).toFloat()
+        val h = squareSize.height.coerceAtLeast(1).toFloat()
+        val s = (offset.x / w).coerceIn(0f, 1f)
+        val v = (1f - (offset.y / h)).coerceIn(0.15f, 1f)
+        latestOnChange(latestHue, s, v)
+    }
+
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
+        // 2D Saturation-Value Square
+        Canvas(
             modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.hsv(hue.coerceIn(0f, 360f), 0.72f, 0.86f))
-                .border(1.5.dp, QuicksilverColors.ChromeHighlight, CircleShape)
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(20.dp)
-                .clip(pillShape)
-                .background(Brush.horizontalGradient(spectrumColors), pillShape)
-                .border(1.dp, QuicksilverColors.ChromeMid, pillShape)
-                .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+                .fillMaxWidth()
+                .height(142.dp)
+                .clip(squareShape)
+                .border(1.dp, QuicksilverColors.ChromeMid.copy(alpha = 0.8f), squareShape)
+                .onSizeChanged { squareSize = it }
                 .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val frac = (offset.x / widthPx.toFloat()).coerceIn(0f, 1f)
-                        onHueChange(frac * 360f)
-                    }
+                    detectTapGestures { offset -> updateFromSquare(offset) }
                 }
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures { change, _ ->
+                    detectDragGestures { change, _ ->
                         change.consume()
-                        val frac = (change.position.x / widthPx.toFloat()).coerceIn(0f, 1f)
-                        onHueChange(frac * 360f)
+                        updateFromSquare(change.position)
                     }
                 }
-        )
+        ) {
+            // Saturation gradient: white -> pure hue
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color.White, pureHueColor)
+                )
+            )
+            // Value gradient: transparent -> black
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black)
+                )
+            )
 
-        Text(
-            text = "${hue.roundToInt()}°",
-            style = MaterialTheme.typography.labelSmall,
-            color = QuicksilverColors.CobaltIce,
-            modifier = Modifier.width(36.dp)
-        )
+            // Chrome reticle at active (saturation, 1 - value)
+            val cx = latestSat * size.width
+            val cy = (1f - latestVal) * size.height
+            drawCircle(
+                color = QuicksilverColors.OledCanvas.copy(alpha = 0.65f),
+                radius = 9.dp.toPx(),
+                center = Offset(cx, cy),
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawCircle(
+                color = QuicksilverColors.ChromeHighlight,
+                radius = 7.dp.toPx(),
+                center = Offset(cx, cy),
+                style = Stroke(width = 2.dp.toPx())
+            )
+        }
+
+        // Hue Bar + Live Swatch & Hex Readout
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(selectedColor)
+                    .border(1.5.dp, QuicksilverColors.ChromeHighlight, CircleShape)
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(20.dp)
+                    .clip(pillShape)
+                    .background(Brush.horizontalGradient(spectrumColors), pillShape)
+                    .border(1.dp, QuicksilverColors.ChromeMid, pillShape)
+                    .onSizeChanged { hueBarWidth = it.width.coerceAtLeast(1) }
+                    .pointerInput(Unit) {
+                        detectTapGestures { offset ->
+                            val frac = (offset.x / hueBarWidth.toFloat()).coerceIn(0f, 1f)
+                            latestOnChange(frac * 360f, latestSat, latestVal)
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val frac = (change.position.x / hueBarWidth.toFloat()).coerceIn(0f, 1f)
+                            latestOnChange(frac * 360f, latestSat, latestVal)
+                        }
+                    }
+            )
+
+            Text(
+                text = hexString,
+                style = MaterialTheme.typography.labelSmall,
+                color = QuicksilverColors.CobaltIce,
+                modifier = Modifier.width(56.dp)
+            )
+        }
     }
 }
 

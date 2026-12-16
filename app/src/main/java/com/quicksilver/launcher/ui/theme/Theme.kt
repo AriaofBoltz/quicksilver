@@ -9,10 +9,18 @@ import com.quicksilver.launcher.model.ThemePreset
 fun QuicksilverTheme(
     themePreset: ThemePreset = ThemePreset.COBALT,
     customColorHue: Float = 228f,
+    customColorSaturation: Float = 0.72f,
+    customColorValue: Float = 0.86f,
     darkMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    QuicksilverColors.applyTheme(themePreset, customColorHue, darkMode)
+    QuicksilverColors.applyTheme(
+        preset = themePreset,
+        customHue = customColorHue,
+        customSaturation = customColorSaturation,
+        customValue = customColorValue,
+        darkMode = darkMode
+    )
 
     val colorScheme = darkColorScheme(
         primary = QuicksilverColors.CobaltGlow,

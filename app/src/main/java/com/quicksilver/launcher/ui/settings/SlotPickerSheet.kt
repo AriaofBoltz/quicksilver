@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.data.FuzzyMatcher
 import com.quicksilver.launcher.model.AppInfo
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
@@ -46,7 +47,7 @@ import com.quicksilver.launcher.ui.theme.QuicksilverColors
 fun SlotPickerSheet(
     slotIndex: Int,
     allApps: List<AppInfo>,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     onSelectApp: (AppInfo) -> Unit,
     onClearSlot: () -> Unit,
     onDismiss: () -> Unit,
@@ -162,7 +163,7 @@ fun SlotPickerSheet(
                             AppGlyph(
                                 drawable = app.icon,
                                 label = app.label,
-                                monochrome = monochromeIcons,
+                                iconColorMode = iconColorMode,
                                 size = 24.dp
                             )
                             Spacer(modifier = Modifier.width(12.dp))

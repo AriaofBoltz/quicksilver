@@ -8,6 +8,7 @@ import com.quicksilver.launcher.data.FuzzyMatcher
 import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.DarkModeSchedule
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
 import com.quicksilver.launcher.model.NotificationItem
@@ -240,8 +241,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.setThemePreset(preset) }
     }
 
-    fun setCustomColorHue(hue: Float) {
-        viewModelScope.launch { settingsRepository.setCustomColorHue(hue) }
+    fun setCustomColor(hue: Float, saturation: Float, value: Float) {
+        viewModelScope.launch { settingsRepository.setCustomColor(hue, saturation, value) }
     }
 
     fun setDarkModeEnabled(enabled: Boolean) {
@@ -275,8 +276,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun setMonochromeIcons(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setMonochromeIcons(enabled) }
+    fun setIconColorMode(mode: IconColorMode) {
+        viewModelScope.launch { settingsRepository.setIconColorMode(mode) }
     }
 
     fun setShowDrawerIcons(enabled: Boolean) {

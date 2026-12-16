@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
             QuicksilverTheme(
                 themePreset = uiState.settings.themePreset,
                 customColorHue = uiState.settings.customColorHue,
+                customColorSaturation = uiState.settings.customColorSaturation,
+                customColorValue = uiState.settings.customColorValue,
                 darkMode = uiState.isDarkModeActive
             ) {
 
@@ -107,7 +109,7 @@ class MainActivity : ComponentActivity() {
                         SlotPickerSheet(
                             slotIndex = slotIndex,
                             allApps = uiState.allApps,
-                            monochromeIcons = uiState.settings.monochromeIcons,
+                            iconColorMode = uiState.settings.iconColorMode,
                             onSelectApp = { app -> viewModel.assignSlot(slotIndex, app) },
                             onClearSlot = { viewModel.assignSlot(slotIndex, null) },
                             onDismiss = viewModel::closeSlotPicker
@@ -125,13 +127,13 @@ class MainActivity : ComponentActivity() {
                             mediaState = uiState.mediaState,
                             onBackdropModeChange = viewModel::setBackdropMode,
                             onThemePresetChange = viewModel::setThemePreset,
-                            onCustomColorHueChange = viewModel::setCustomColorHue,
+                            onCustomColorChange = viewModel::setCustomColor,
                             onDarkModeChange = viewModel::setDarkModeEnabled,
                             onAutoDarkModeScheduleChange = viewModel::setAutoDarkModeSchedule,
                             onCustomStatusBarChange = viewModel::setCustomStatusBarEnabled,
                             onCustomQuickAccessChange = viewModel::setCustomQuickAccessEnabled,
                             onCustomNotificationsChange = viewModel::setCustomNotificationsEnabled,
-                            onMonochromeIconsChange = viewModel::setMonochromeIcons,
+                            onIconColorModeChange = viewModel::setIconColorMode,
                             onShowDrawerIconsChange = viewModel::setShowDrawerIcons,
                             onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
                             onRadialSlotCountChange = viewModel::setRadialSlotCount,

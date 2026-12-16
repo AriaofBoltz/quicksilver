@@ -18,17 +18,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
 
 /**
- * Renders an Android app icon either in crisp Neo-Y2K silver/cobalt monochrome
- * (default) or in original full color. Bitmaps are cached per package + size.
+ * Renders an Android app icon in Silver Chrome monochrome, Quicksilver Theme Tint,
+ * or Original Full Color. Bitmaps are cached per drawable instance.
  */
 @Composable
 fun AppGlyph(
     drawable: Drawable?,
     label: String,
-    monochrome: Boolean,
+    iconColorMode: IconColorMode,
     size: Dp = 28.dp,
     tint: Color = QuicksilverColors.ChromeHighlight,
     modifier: Modifier = Modifier
@@ -43,24 +44,42 @@ fun AppGlyph(
         }
     }
 
-    val filter = remember(monochrome, tint) {
-        if (!monochrome) {
-            null
-        } else {
-            // Desaturate and lift luminance into crisp silver-ice tone
-            val desat = ColorMatrix().apply { setToSaturation(0f) }
-            val silverLift = ColorMatrix(
-                floatArrayOf(
-                    0.92f, 0f, 0f, 0f, 36f,
-                    0f, 0.96f, 0f, 0f, 44f,
-                    0f, 0f, 1.08f, 0f, 64f,
-                    0f, 0f, 0f, 1f, 0f
+    val themeAccent = QuicksilverColors.CobaltSpecular
+    val themeBase = QuicksilverColors.CobaltDeep
+
+    val filter = remember(iconColorMode, themeAccent, themeBase) {
+        when (iconColorMode) {
+            IconColorMode.ORIGINAL -> null
+            IconColorMode.SILVER -> {
+                val desat = ColorMatrix().apply { setToSaturation(0f) }
+                val silverLift = ColorMatrix(
+                    floatArrayOf(
+                        0.92f, 0f, 0f, 0f, 36f,
+                        0f, 0.96f, 0f, 0f, 44f,
+                        0f, 0f, 1.08f, 0f, 64f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
                 )
-            )
-            desat.timesAssign(silverLift)
-            ColorFilter.colorMatrix(desat)
+                desat.timesAssign(silverLift)
+                ColorFilter.colorMatrix(desat)
+            }
+            IconColorMode.THEME -> {
+                val desat = ColorMatrix().apply { setToSaturation(0f) }
+                val themeTint = ColorMatrix(
+                    floatArrayOf(
+                        themeAccent.red * 0.96f, 0f, 0f, 0f, themeBase.red * 64f + 18f,
+                        0f, themeAccent.green * 0.96f, 0f, 0f, themeBase.green * 64f + 18f,
+                        0f, 0f, themeAccent.blue * 0.96f, 0f, themeBase.blue * 64f + 18f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+                desat.timesAssign(themeTint)
+                ColorFilter.colorMatrix(desat)
+            }
         }
     }
+
+    val fallbackColor = if (iconColorMode == IconColorMode.THEME) themeAccent else tint
 
     Box(
         modifier = modifier.size(size),
@@ -76,7 +95,7 @@ fun AppGlyph(
         } else {
             Text(
                 text = label.take(2).uppercase(),
-                color = tint,
+                color = fallbackColor,
                 fontSize = 11.sp
             )
         }

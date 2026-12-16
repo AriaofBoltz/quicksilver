@@ -39,7 +39,7 @@ import com.quicksilver.launcher.ui.viewmodel.LauncherUiState
 
 /**
  * Primary Quicksilver Home Screen:
- * - Adaptive Neo-Y2K backdrop (System Wallpaper + scrim, Steel Y2K, or OLED Dark)
+ * - Adaptive Neo-Y2K backdrop (System Wallpaper + scrim or Steel Y2K)
  * - Top Status & Inline Media HUD
  * - Central Radial Chrome Hub
  * - Fluid swipe-up gesture to reveal the Playlist App Drawer
@@ -93,7 +93,6 @@ fun HomeScreen(
                 )
             )
         )
-        BackdropMode.OLED_DARK -> Modifier.background(QuicksilverColors.OledCanvas)
     }
 
     Box(
@@ -176,7 +175,7 @@ fun HomeScreen(
             // Centerpiece Radial Chrome Hub
             RadialChromeHub(
                 radialApps = uiState.radialApps,
-                monochromeIcons = uiState.settings.monochromeIcons,
+                iconColorMode = uiState.settings.iconColorMode,
                 onLaunchApp = onLaunchApp,
                 onEditSlot = onEditSlot,
                 onCenterCoreTap = { onOpenDrawer(true) }
@@ -232,7 +231,7 @@ fun HomeScreen(
                 systemStatus = uiState.systemStatus,
                 notifications = uiState.notifications,
                 hasNotificationPermission = uiState.hasNotificationPermission,
-                monochromeIcons = uiState.settings.monochromeIcons,
+                iconColorMode = uiState.settings.iconColorMode,
                 showQuickAccess = uiState.settings.customQuickAccessEnabled,
                 showNotifications = uiState.settings.customNotificationsEnabled,
                 onToggleFlashlight = onToggleFlashlight,
@@ -273,7 +272,7 @@ fun HomeScreen(
                 searchQuery = uiState.searchQuery,
                 focusSearchOnOpen = uiState.focusSearchOnOpen,
                 showDrawerIcons = uiState.settings.showDrawerIcons,
-                monochromeIcons = uiState.settings.monochromeIcons,
+                iconColorMode = uiState.settings.iconColorMode,
                 onSearchQueryChange = onSearchQueryChange,
                 onLaunchApp = onLaunchApp,
                 onOpenAppInfo = onOpenAppInfo,

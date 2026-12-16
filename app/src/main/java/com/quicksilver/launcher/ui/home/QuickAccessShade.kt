@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.NotificationItem
 import com.quicksilver.launcher.model.RingerState
 import com.quicksilver.launcher.model.SystemStatusState
@@ -77,7 +78,7 @@ fun QuickAccessShade(
     systemStatus: SystemStatusState,
     notifications: List<NotificationItem>,
     hasNotificationPermission: Boolean,
-    monochromeIcons: Boolean,
+    iconColorMode: IconColorMode,
     showQuickAccess: Boolean,
     showNotifications: Boolean,
     onToggleFlashlight: () -> Unit,
@@ -362,7 +363,7 @@ fun QuickAccessShade(
                 NotificationCenterPanel(
                     notifications = notifications,
                     hasPermission = hasNotificationPermission,
-                    monochromeIcons = monochromeIcons,
+                    iconColorMode = iconColorMode,
                     onOpenNotification = onOpenNotification,
                     onDismissNotification = onDismissNotification,
                     onClearAll = onClearAllNotifications,
