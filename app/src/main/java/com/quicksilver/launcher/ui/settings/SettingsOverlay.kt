@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.quicksilver.launcher.BuildConfig
 import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.BackdropMode
@@ -266,9 +268,10 @@ fun SettingsOverlay(
                                                         )
                                                     }
                                                     SelectablePillChip(
-                                                        text = preset.displayName,
+                                                        text = preset.displayName.lowercase().replaceFirstChar { it.uppercase() },
                                                         selected = settings.themePreset == preset,
                                                         dotColor = dotColor,
+                                                        useDotColorAsFill = true,
                                                         onClick = {
                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                             onThemePresetChange(preset)
@@ -386,10 +389,10 @@ fun SettingsOverlay(
                                     CardItemDivider()
 
                                     SettingSwitchRow(
-                                        title = "Dark Mode",
+                                        title = "Dark mode",
                                         subtitle = if (settings.autoDarkModeSchedule) {
-                                            if (isDarkModeActive) "Scheduled ON (19:00–21:00)"
-                                            else "Scheduled OFF until 19:00"
+                                            if (isDarkModeActive) "Scheduled on (19:00–21:00)"
+                                            else "Scheduled off until 19:00"
                                         } else {
                                             "Low-glare obsidian & gunmetal chrome"
                                         },
@@ -407,7 +410,7 @@ fun SettingsOverlay(
                                     CardItemDivider()
 
                                     SettingSwitchRow(
-                                        title = "Auto Dark (7PM – 9PM)",
+                                        title = "Auto dark (7pm – 9pm)",
                                         subtitle = "Turn on at 19:00 and off at 21:00",
                                         checked = settings.autoDarkModeSchedule,
                                         onToggle = { onAutoDarkModeScheduleChange(!settings.autoDarkModeSchedule) }
@@ -436,7 +439,7 @@ fun SettingsOverlay(
                                                         )
                                                     }
                                                     SelectablePillChip(
-                                                        text = preset.displayName,
+                                                        text = preset.displayName.lowercase().replaceFirstChar { it.uppercase() },
                                                         selected = settings.framePreset == preset,
                                                         dotColor = dotColor,
                                                         onClick = {
@@ -472,8 +475,8 @@ fun SettingsOverlay(
                                         BackdropMode.entries.forEach { mode ->
                                             SelectablePillChip(
                                                 text = when (mode) {
-                                                    BackdropMode.WALLPAPER_SCRIM -> "WALLPAPER"
-                                                    BackdropMode.STEEL_Y2K -> "STEEL Y2K"
+                                                    BackdropMode.WALLPAPER_SCRIM -> "Wallpaper"
+                                                    BackdropMode.STEEL_Y2K -> "Steel Y2K"
                                                 },
                                                 selected = settings.backdropMode == mode,
                                                 onClick = {
@@ -499,7 +502,7 @@ fun SettingsOverlay(
                                                 IconColorMode.ORIGINAL -> null
                                             }
                                             SelectablePillChip(
-                                                text = mode.displayName,
+                                                text = mode.displayName.lowercase().replaceFirstChar { it.uppercase() },
                                                 selected = settings.iconColorMode == mode,
                                                 dotColor = dotColor,
                                                 onClick = {
@@ -512,7 +515,7 @@ fun SettingsOverlay(
                                     }
                                     CardItemDivider()
                                     SettingSwitchRow(
-                                        title = "Playlist Drawer Icons",
+                                        title = "Playlist drawer icons",
                                         subtitle = "Show compact icons beside app names",
                                         checked = settings.showDrawerIcons,
                                         onToggle = { onShowDrawerIconsChange(!settings.showDrawerIcons) }
@@ -528,7 +531,7 @@ fun SettingsOverlay(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         SelectablePillChip(
-                                            text = "6 SLOTS",
+                                            text = "6 slots",
                                             selected = settings.radialSlotCount == 6,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -537,7 +540,7 @@ fun SettingsOverlay(
                                             modifier = Modifier.weight(1f)
                                         )
                                         SelectablePillChip(
-                                            text = "8 SLOTS",
+                                            text = "8 slots",
                                             selected = settings.radialSlotCount == 8,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -550,7 +553,7 @@ fun SettingsOverlay(
                                     CardItemDivider()
 
                                     SettingSwitchRow(
-                                        title = "Instant Auto-Launch",
+                                        title = "Instant auto-launch",
                                         subtitle = "Launch when 1 search match remains",
                                         checked = settings.autoLaunchSingleMatch,
                                         onToggle = { onAutoLaunchChange(!settings.autoLaunchSingleMatch) }
@@ -560,21 +563,21 @@ fun SettingsOverlay(
                                 // Custom System Shell Card
                                 SettingsSectionCard(title = "CUSTOM SYSTEM SHELL") {
                                     SettingSwitchRow(
-                                        title = "Custom Status Bar",
+                                        title = "Custom status bar",
                                         subtitle = "Hide Android bar & use Neo-Y2K strip",
                                         checked = settings.customStatusBarEnabled,
                                         onToggle = { onCustomStatusBarChange(!settings.customStatusBarEnabled) }
                                     )
                                     CardItemDivider()
                                     SettingSwitchRow(
-                                        title = "Quick Access Shade",
+                                        title = "Quick access shade",
                                         subtitle = "Caustic sphere toggles & scrubbers",
                                         checked = settings.customQuickAccessEnabled,
                                         onToggle = { onCustomQuickAccessChange(!settings.customQuickAccessEnabled) }
                                     )
                                     CardItemDivider()
                                     SettingSwitchRow(
-                                        title = "Notification Center",
+                                        title = "Notification center",
                                         subtitle = "Swipeable alerts with app icons",
                                         checked = settings.customNotificationsEnabled,
                                         onToggle = { onCustomNotificationsChange(!settings.customNotificationsEnabled) }
@@ -681,7 +684,7 @@ fun SettingsOverlay(
                             ConfigTab.SYSTEM -> {
                                 SettingsSectionCard(title = "INTEGRATIONS & PERMISSIONS") {
                                     SettingActionRow(
-                                        title = "Notification & Media Access",
+                                        title = "Notification & media access",
                                         subtitle = if (mediaState.hasPermission) {
                                             "Listener active for Media HUD & alerts"
                                         } else {
@@ -704,7 +707,7 @@ fun SettingsOverlay(
                                     CardItemDivider()
 
                                     SettingActionRow(
-                                        title = "Default Home Launcher",
+                                        title = "Default home launcher",
                                         subtitle = "Set Quicksilver as your system Home app",
                                         actionLabel = "OPEN",
                                         highlight = false,
@@ -751,10 +754,14 @@ private fun SettingsSectionCard(
     val cardShape = RoundedCornerShape(14.dp)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            color = QuicksilverColors.CobaltIce.copy(alpha = 0.82f),
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+            text = title.uppercase(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.8.sp
+            ),
+            color = QuicksilverColors.CobaltIce,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 7.dp)
         )
         Column(
             modifier = Modifier
@@ -774,20 +781,37 @@ private fun SelectablePillChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    dotColor: Color? = null
+    dotColor: Color? = null,
+    useDotColorAsFill: Boolean = false
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val bgColor = when {
+        useDotColorAsFill && dotColor != null && selected -> dotColor.copy(alpha = 0.90f)
+        useDotColorAsFill && dotColor != null -> dotColor.copy(alpha = 0.34f)
+        selected -> QuicksilverColors.CobaltGlow.copy(alpha = 0.78f)
+        else -> QuicksilverColors.CobaltPanel.copy(alpha = 0.40f)
+    }
+    val borderColor = when {
+        selected -> QuicksilverColors.ChromeHighlight
+        useDotColorAsFill && dotColor != null -> dotColor.copy(alpha = 0.75f)
+        else -> QuicksilverColors.DividerCobalt
+    }
+    val textColor = when {
+        useDotColorAsFill && dotColor != null && selected -> {
+            if (dotColor.luminance() > 0.52f) Color(0xFF141B38) else Color(0xFFF7FAFF)
+        }
+        useDotColorAsFill -> QuicksilverColors.TextPrimary
+        selected -> QuicksilverColors.ChromeHighlight
+        else -> QuicksilverColors.TextSecondary
+    }
+
     Row(
         modifier = modifier
             .clip(shape)
-            .background(
-                if (selected) QuicksilverColors.CobaltGlow.copy(alpha = 0.78f)
-                else QuicksilverColors.CobaltPanel.copy(alpha = 0.40f),
-                shape
-            )
+            .background(bgColor, shape)
             .border(
-                width = 1.dp,
-                color = if (selected) QuicksilverColors.ChromeHighlight else QuicksilverColors.DividerCobalt,
+                width = if (selected) 1.5.dp else 1.dp,
+                color = borderColor,
                 shape = shape
             )
             .clickable(onClick = onClick)
@@ -807,8 +831,12 @@ private fun SelectablePillChip(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) QuicksilverColors.ChromeHighlight else QuicksilverColors.TextSecondary
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.4.sp
+            ),
+            color = textColor
         )
     }
 }

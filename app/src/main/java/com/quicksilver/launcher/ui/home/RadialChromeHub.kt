@@ -128,29 +128,14 @@ fun RadialChromeHub(
                 val trackR = ringRadiusPx
                 val innerBezelR = coreRadiusPx + 7.dp.toPx()
 
-                // Soft ambient dark halo for contrast over bright wallpapers
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            QuicksilverColors.CobaltDeep.copy(alpha = 0.72f),
-                            QuicksilverColors.CobaltDeep.copy(alpha = 0.40f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = outerR * 1.05f
-                    ),
-                    radius = outerR * 1.05f,
-                    center = center
-                )
-
-                // Outer metallic brushed chrome rim
+                // Outer metallic rim
                 drawCircle(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             QuicksilverColors.ChromeHighlight,
                             QuicksilverColors.ChromeBright,
-                            QuicksilverColors.ChromeShadow,
-                            QuicksilverColors.ChromeBright
+                            QuicksilverColors.ChromeMid,
+                            QuicksilverColors.ChromeHighlight
                         ),
                         start = Offset(0f, 0f),
                         end = Offset(size.width, size.height)
@@ -194,12 +179,6 @@ fun RadialChromeHub(
                     center = center,
                     style = Stroke(width = 1.dp.toPx())
                 )
-                drawCircle(
-                    color = QuicksilverColors.ChromeDarkEdge.copy(alpha = 0.85f),
-                    radius = trackR - 23.dp.toPx(),
-                    center = center,
-                    style = Stroke(width = 1.dp.toPx())
-                )
 
                 // Active flick slice highlight arc
                 if (flickTargetSlot in 0 until slotCount) {
@@ -222,8 +201,8 @@ fun RadialChromeHub(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             QuicksilverColors.ChromeHighlight,
+                            QuicksilverColors.ChromeBright,
                             QuicksilverColors.ChromeMid,
-                            QuicksilverColors.ChromeShadow,
                             QuicksilverColors.ChromeHighlight
                         ),
                         start = Offset(center.x - innerBezelR, center.y - innerBezelR),
@@ -307,8 +286,8 @@ fun RadialChromeHub(
                             brush = Brush.linearGradient(
                                 colors = listOf(
                                     QuicksilverColors.ChromeHighlight,
-                                    QuicksilverColors.ChromeMid,
-                                    QuicksilverColors.ChromeShadow
+                                    QuicksilverColors.ChromeBright,
+                                    QuicksilverColors.ChromeMid
                                 )
                             ),
                             radius = r - 1.5.dp.toPx(),

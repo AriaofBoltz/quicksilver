@@ -83,15 +83,11 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val backdropModifier = when (uiState.settings.backdropMode) {
-        BackdropMode.WALLPAPER_SCRIM -> Modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    QuicksilverColors.WallpaperScrim,
-                    Color.Transparent,
-                    QuicksilverColors.WallpaperScrim
-                )
-            )
-        )
+        BackdropMode.WALLPAPER_SCRIM -> if (uiState.isDarkModeActive) {
+            Modifier.background(QuicksilverColors.WallpaperScrim)
+        } else {
+            Modifier
+        }
         BackdropMode.STEEL_Y2K -> Modifier.background(
             Brush.verticalGradient(
                 colors = listOf(
