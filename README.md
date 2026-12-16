@@ -12,6 +12,7 @@
 [![Android](https://img.shields.io/badge/Android-10%2B_(API_29--35)-3DDC84?style=for-the-badge&logo=android&logoColor=black)](https://developer.android.com/)
 [![AGSL Shaders](https://img.shields.io/badge/Shaders-AGSL_%2B_Canvas-24348A?style=for-the-badge)](https://developer.android.com/develop/ui/views/graphics/agsl)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.3-02303A?style=for-the-badge&logo=gradle&logoColor=white)](https://gradle.org/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)
 
 [Features](#-features) • [Gestures](#-gesture--interaction-map) • [Architecture](#-architecture) • [Tech Stack](#-tech-stack) • [Build & Install](#-build--install)
 
@@ -144,3 +145,9 @@ sdk.dir=/path/to/Android/Sdk
 android install app/build/outputs/apk/debug/app-debug.apk
 ```
 *(Or via ADB: `adb install -r app/build/outputs/apk/debug/app-debug.apk`)*
+
+---
+
+## 📄 License
+
+Quicksilver is licensed under the **GNU General Public License v3.0** — see the [LICENSE](LICENSE) file for details.
