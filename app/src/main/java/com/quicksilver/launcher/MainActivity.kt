@@ -1,0 +1,170 @@
+package com.quicksilver.launcher
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.quicksilver.launcher.ui.home.HomeScreen
+import com.quicksilver.launcher.ui.settings.SettingsOverlay
+import com.quicksilver.launcher.ui.settings.SlotPickerSheet
+import com.quicksilver.launcher.ui.theme.QuicksilverTheme
+import com.quicksilver.launcher.ui.viewmodel.LauncherViewModel
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: LauncherViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        super.onCreate(savedInstanceState)
+
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        hideSystemStatusBar()
+
+        setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            QuicksilverTheme(
+                themePreset = uiState.settings.themePreset,
+                customColorHue = uiState.settings.customColorHue,
+                darkMode = uiState.isDarkModeActive
+            ) {
+
+                // Intercept back navigation so launcher never exits to a blank stack
+                BackHandler(enabled = true) {
+                    when {
+                        uiState.editingSlotIndex != null -> viewModel.closeSlotPicker()
+                        uiState.isSettingsOpen -> viewModel.closeSettings()
+                        uiState.isQuickAccessOpen -> viewModel.closeQuickAccess()
+                        uiState.isDrawerOpen -> viewModel.closeDrawer()
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HomeScreen(
+                        uiState = uiState,
+                        onLaunchApp = viewModel::launchApp,
+                        onOpenAppInfo = viewModel::openAppInfo,
+                        onEditSlot = viewModel::openSlotPicker,
+                        onOpenDrawer = viewModel::openDrawer,
+                        onCloseDrawer = viewModel::closeDrawer,
+                        onOpenQuickAccess = viewModel::openQuickAccess,
+                        onCloseQuickAccess = viewModel::closeQuickAccess,
+                        onToggleFlashlight = viewModel::toggleFlashlight,
+                        onToggleBluetooth = viewModel::toggleBluetooth,
+                        onCycleRingerMode = viewModel::cycleRingerMode,
+                        onSetMediaVolume = viewModel::setMediaVolume,
+                        onSetBrightness = viewModel::setBrightness,
+                        onOpenInternetPanel = viewModel::openInternetPanel,
+                        onOpenMobileDataPanel = viewModel::openMobileDataPanel,
+                        onOpenBluetoothSettings = viewModel::openBluetoothSettings,
+                        onOpenSystemSettings = viewModel::openSystemSettings,
+                        onOpenNotification = viewModel::openNotification,
+                        onDismissNotification = viewModel::dismissNotification,
+                        onClearAllNotifications = viewModel::clearAllNotifications,
+                        onGrantNotificationPermission = viewModel::openNotificationAccessSettings,
+                        onSearchQueryChange = viewModel::onSearchQueryChanged,
+                        onPlayPause = viewModel::toggleMediaPlayPause,
+                        onSkipPrev = viewModel::skipMediaPrev,
+                        onSkipNext = viewModel::skipMediaNext,
+                        onOpenMediaApp = viewModel::openActiveMediaApp,
+                        onOpenSettings = viewModel::openSettings
+                    )
+
+                    AnimatedVisibility(
+                        visible = uiState.editingSlotIndex != null,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        val slotIndex = uiState.editingSlotIndex ?: 0
+                        SlotPickerSheet(
+                            slotIndex = slotIndex,
+                            allApps = uiState.allApps,
+                            monochromeIcons = uiState.settings.monochromeIcons,
+                            onSelectApp = { app -> viewModel.assignSlot(slotIndex, app) },
+                            onClearSlot = { viewModel.assignSlot(slotIndex, null) },
+                            onDismiss = viewModel::closeSlotPicker
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = uiState.isSettingsOpen,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        SettingsOverlay(
+                            settings = uiState.settings,
+                            isDarkModeActive = uiState.isDarkModeActive,
+                            mediaState = uiState.mediaState,
+                            onBackdropModeChange = viewModel::setBackdropMode,
+                            onThemePresetChange = viewModel::setThemePreset,
+                            onCustomColorHueChange = viewModel::setCustomColorHue,
+                            onDarkModeChange = viewModel::setDarkModeEnabled,
+                            onAutoDarkModeScheduleChange = viewModel::setAutoDarkModeSchedule,
+                            onMonochromeIconsChange = viewModel::setMonochromeIcons,
+                            onShowDrawerIconsChange = viewModel::setShowDrawerIcons,
+                            onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
+                            onRadialSlotCountChange = viewModel::setRadialSlotCount,
+                            onDismiss = viewModel::closeSettings
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemStatusBar()
+        viewModel.onResume()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemStatusBar()
+        }
+    }
+
+    private fun hideSystemStatusBar() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+    }
+
+    override fun onPause() {
+        viewModel.onPause()
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Pressing Home returns cleanly to the Radial Chrome Hub
+        if (Intent.ACTION_MAIN == intent.action) {
+            viewModel.resetToHome()
+        }
+    }
+}

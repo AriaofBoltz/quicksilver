@@ -1,0 +1,343 @@
+package com.quicksilver.launcher.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.quicksilver.launcher.QuicksilverApplication
+import com.quicksilver.launcher.data.FuzzyMatcher
+import com.quicksilver.launcher.model.AppInfo
+import com.quicksilver.launcher.model.BackdropMode
+import com.quicksilver.launcher.model.DarkModeSchedule
+import com.quicksilver.launcher.model.LauncherSettings
+import com.quicksilver.launcher.model.MediaState
+import com.quicksilver.launcher.model.NotificationItem
+import com.quicksilver.launcher.model.SystemStatusState
+import com.quicksilver.launcher.model.ThemePreset
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class LauncherUiState(
+    val allApps: List<AppInfo> = emptyList(),
+    val filteredApps: List<AppInfo> = emptyList(),
+    val radialApps: List<AppInfo?> = List(6) { null },
+    val settings: LauncherSettings = LauncherSettings(),
+    val isDarkModeActive: Boolean = false,
+    val mediaState: MediaState = MediaState(),
+    val systemStatus: SystemStatusState = SystemStatusState(),
+    val notifications: List<NotificationItem> = emptyList(),
+    val hasNotificationPermission: Boolean = false,
+    val isDrawerOpen: Boolean = false,
+    val isQuickAccessOpen: Boolean = false,
+    val focusSearchOnOpen: Boolean = false,
+    val searchQuery: String = "",
+    val editingSlotIndex: Int? = null,
+    val isSettingsOpen: Boolean = false
+)
+
+class LauncherViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as QuicksilverApplication
+    private val appRepository = app.appRepository
+    private val settingsRepository = app.settingsRepository
+    private val mediaBridge = app.mediaControllerBridge
+    private val systemBridge = app.systemControlsBridge
+    private val notificationRepository = app.notificationRepository
+
+    private val isDrawerOpen = MutableStateFlow(false)
+    private val isQuickAccessOpen = MutableStateFlow(false)
+    private val focusSearchOnOpen = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
+    private val editingSlotIndex = MutableStateFlow<Int?>(null)
+    private val isSettingsOpen = MutableStateFlow(false)
+    private val isAutoDarkWindowActive = MutableStateFlow(DarkModeSchedule.isCurrentlyScheduled())
+
+    init {
+        viewModelScope.launch {
+            while (true) {
+                isAutoDarkWindowActive.value = DarkModeSchedule.isCurrentlyScheduled()
+                delay(30_000L)
+            }
+        }
+    }
+
+    private val settingsFlow = settingsRepository.settings.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = LauncherSettings()
+    )
+
+    private val drawerFlagsFlow = combine(
+        isDrawerOpen,
+        isQuickAccessOpen,
+        focusSearchOnOpen,
+        searchQuery
+    ) { drawer, quickAccess, focusSearch, query ->
+        DrawerFlags(drawer, quickAccess, focusSearch, query)
+    }
+
+    private val uiFlagsFlow = combine(
+        drawerFlagsFlow,
+        editingSlotIndex,
+        isSettingsOpen,
+        isAutoDarkWindowActive
+    ) { drawerFlags, editSlot, settingsOpen, autoDark ->
+        UiFlags(
+            isDrawerOpen = drawerFlags.isDrawerOpen,
+            isQuickAccessOpen = drawerFlags.isQuickAccessOpen,
+            focusSearchOnOpen = drawerFlags.focusSearchOnOpen,
+            searchQuery = drawerFlags.searchQuery,
+            editingSlotIndex = editSlot,
+            isSettingsOpen = settingsOpen,
+            isAutoDarkWindowActive = autoDark
+        )
+    }
+
+    private val notificationBundleFlow = combine(
+        notificationRepository.notifications,
+        notificationRepository.hasPermission
+    ) { items, hasPerm ->
+        Pair(items, hasPerm)
+    }
+
+    private val systemBundleFlow = combine(
+        mediaBridge.mediaState,
+        systemBridge.statusState,
+        notificationBundleFlow
+    ) { media, systemStatus, notifPair ->
+        SystemBundle(media, systemStatus, notifPair.first, notifPair.second)
+    }
+
+    val uiState: StateFlow<LauncherUiState> = combine(
+        appRepository.apps,
+        settingsFlow,
+        systemBundleFlow,
+        uiFlagsFlow
+    ) { apps, settings, sys, flags ->
+        val appByKey = apps.associateBy { it.componentKey }
+        val radialApps = (0 until settings.radialSlotCount).map { idx ->
+            settings.radialSlots.getOrNull(idx)?.let { key -> appByKey[key] }
+        }
+        val filtered = FuzzyMatcher.filterAndRank(apps, flags.searchQuery) { it.label }
+        val darkActive = if (settings.autoDarkModeSchedule) {
+            flags.isAutoDarkWindowActive
+        } else {
+            settings.darkModeEnabled
+        }
+
+        LauncherUiState(
+            allApps = apps,
+            filteredApps = filtered,
+            radialApps = radialApps,
+            settings = settings,
+            isDarkModeActive = darkActive,
+            mediaState = sys.media,
+            systemStatus = sys.systemStatus,
+            notifications = sys.notifications,
+            hasNotificationPermission = sys.hasNotificationPermission,
+            isDrawerOpen = flags.isDrawerOpen,
+            isQuickAccessOpen = flags.isQuickAccessOpen,
+            focusSearchOnOpen = flags.focusSearchOnOpen,
+            searchQuery = flags.searchQuery,
+            editingSlotIndex = flags.editingSlotIndex,
+            isSettingsOpen = flags.isSettingsOpen
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = LauncherUiState()
+    )
+
+    fun onResume() {
+        isAutoDarkWindowActive.value = DarkModeSchedule.isCurrentlyScheduled()
+        mediaBridge.start()
+        systemBridge.start()
+        notificationRepository.refreshPermission()
+    }
+
+    fun onPause() {
+        mediaBridge.stop()
+        systemBridge.stop()
+    }
+
+    fun openDrawer(focusSearch: Boolean = false) {
+        isQuickAccessOpen.value = false
+        searchQuery.value = ""
+        focusSearchOnOpen.value = focusSearch
+        isDrawerOpen.value = true
+    }
+
+    fun closeDrawer() {
+        isDrawerOpen.value = false
+        focusSearchOnOpen.value = false
+        searchQuery.value = ""
+    }
+
+    fun openQuickAccess() {
+        isDrawerOpen.value = false
+        systemBridge.refreshSnapshot()
+        isQuickAccessOpen.value = true
+    }
+
+    fun closeQuickAccess() {
+        isQuickAccessOpen.value = false
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        searchQuery.value = query
+        val state = uiState.value
+        if (state.settings.autoLaunchSingleMatch && query.trim().length >= 2) {
+            val matches = FuzzyMatcher.filterAndRank(state.allApps, query) { it.label }
+            if (matches.size == 1) {
+                launchApp(matches.first())
+            }
+        }
+    }
+
+    fun launchApp(appInfo: AppInfo) {
+        appRepository.launchApp(appInfo)
+        closeDrawer()
+    }
+
+    fun openAppInfo(appInfo: AppInfo) {
+        appRepository.openAppInfo(appInfo)
+    }
+
+    fun openSlotPicker(slotIndex: Int) {
+        editingSlotIndex.value = slotIndex
+    }
+
+    fun closeSlotPicker() {
+        editingSlotIndex.value = null
+    }
+
+    fun assignSlot(slotIndex: Int, appInfo: AppInfo?) {
+        viewModelScope.launch {
+            settingsRepository.setRadialSlot(slotIndex, appInfo?.componentKey)
+        }
+        editingSlotIndex.value = null
+    }
+
+    fun openSettings() {
+        isSettingsOpen.value = true
+    }
+
+    fun closeSettings() {
+        isSettingsOpen.value = false
+    }
+
+    fun setBackdropMode(mode: BackdropMode) {
+        viewModelScope.launch { settingsRepository.setBackdropMode(mode) }
+    }
+
+    fun setThemePreset(preset: ThemePreset) {
+        viewModelScope.launch { settingsRepository.setThemePreset(preset) }
+    }
+
+    fun setCustomColorHue(hue: Float) {
+        viewModelScope.launch { settingsRepository.setCustomColorHue(hue) }
+    }
+
+    fun setDarkModeEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDarkModeEnabled(enabled) }
+    }
+
+    fun setAutoDarkModeSchedule(enabled: Boolean) {
+        isAutoDarkWindowActive.value = DarkModeSchedule.isCurrentlyScheduled()
+        viewModelScope.launch { settingsRepository.setAutoDarkModeSchedule(enabled) }
+    }
+
+    fun setMonochromeIcons(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setMonochromeIcons(enabled) }
+    }
+
+    fun setShowDrawerIcons(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowDrawerIcons(enabled) }
+    }
+
+    fun setAutoLaunchSingleMatch(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoLaunchSingleMatch(enabled) }
+    }
+
+    fun setRadialSlotCount(count: Int) {
+        viewModelScope.launch { settingsRepository.setRadialSlotCount(count) }
+    }
+
+    // Inline Media HUD Controls
+    fun toggleMediaPlayPause() = mediaBridge.togglePlayPause()
+    fun skipMediaNext() = mediaBridge.skipNext()
+    fun skipMediaPrev() = mediaBridge.skipPrev()
+    fun openActiveMediaApp() {
+        uiState.value.mediaState.packageName?.let { appRepository.launchPackage(it) }
+    }
+
+    // Quick Access Controls
+    fun toggleFlashlight() = systemBridge.toggleFlashlight()
+    fun toggleBluetooth() = systemBridge.toggleBluetooth()
+    fun cycleRingerMode() = systemBridge.cycleRingerMode()
+    fun setMediaVolume(fraction: Float) = systemBridge.setMediaVolume(fraction)
+    fun setBrightness(fraction: Float) = systemBridge.setBrightness(fraction)
+    fun openInternetPanel() {
+        closeQuickAccess()
+        systemBridge.openInternetPanel()
+    }
+    fun openMobileDataPanel() {
+        closeQuickAccess()
+        systemBridge.openMobileDataPanel()
+    }
+    fun openBluetoothSettings() {
+        closeQuickAccess()
+        systemBridge.openBluetoothSettings()
+    }
+    fun openSystemSettings() {
+        closeQuickAccess()
+        systemBridge.openSystemSettings()
+    }
+
+    // Notification Center Controls
+    fun openNotification(item: NotificationItem) {
+        closeQuickAccess()
+        notificationRepository.openNotification(item)
+    }
+    fun dismissNotification(key: String) = notificationRepository.dismiss(key)
+    fun clearAllNotifications() = notificationRepository.clearAll()
+    fun openNotificationAccessSettings() {
+        closeQuickAccess()
+        notificationRepository.openListenerSettings()
+    }
+
+    fun resetToHome() {
+        isSettingsOpen.value = false
+        editingSlotIndex.value = null
+        isQuickAccessOpen.value = false
+        closeDrawer()
+    }
+
+    private data class SystemBundle(
+        val media: MediaState,
+        val systemStatus: SystemStatusState,
+        val notifications: List<NotificationItem>,
+        val hasNotificationPermission: Boolean
+    )
+
+    private data class DrawerFlags(
+        val isDrawerOpen: Boolean,
+        val isQuickAccessOpen: Boolean,
+        val focusSearchOnOpen: Boolean,
+        val searchQuery: String
+    )
+
+    private data class UiFlags(
+        val isDrawerOpen: Boolean,
+        val isQuickAccessOpen: Boolean,
+        val focusSearchOnOpen: Boolean,
+        val searchQuery: String,
+        val editingSlotIndex: Int?,
+        val isSettingsOpen: Boolean,
+        val isAutoDarkWindowActive: Boolean
+    )
+}
