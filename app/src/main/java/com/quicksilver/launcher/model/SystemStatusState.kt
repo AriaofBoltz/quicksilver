@@ -17,6 +17,7 @@ enum class RingerState(val tag: String) {
 @Immutable
 data class SystemStatusState(
     val networkKind: NetworkKind = NetworkKind.OFFLINE,
+    val cellularTag: String = ":(",
     val isWifiEnabled: Boolean = false,
     val isMobileDataEnabled: Boolean = false,
     val isBluetoothEnabled: Boolean = false,

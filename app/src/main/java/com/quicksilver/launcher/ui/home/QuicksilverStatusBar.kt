@@ -129,10 +129,18 @@ fun QuicksilverStatusBar(
                 )
             }
 
+            if (systemStatus.networkKind == NetworkKind.WIFI) {
+                Text(
+                    text = "WIFI",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = QuicksilverColors.CobaltIce
+                )
+            }
+
             Text(
-                text = systemStatus.networkKind.tag,
+                text = systemStatus.cellularTag,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (systemStatus.networkKind == NetworkKind.OFFLINE) {
+                color = if (systemStatus.cellularTag == ":(") {
                     QuicksilverColors.TextMuted
                 } else {
                     QuicksilverColors.CobaltIce

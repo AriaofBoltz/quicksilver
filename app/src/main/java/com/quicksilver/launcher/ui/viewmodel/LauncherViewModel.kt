@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 data class LauncherUiState(
     val allApps: List<AppInfo> = emptyList(),
     val filteredApps: List<AppInfo> = emptyList(),
+    val hiddenApps: List<AppInfo> = emptyList(),
     val radialApps: List<AppInfo?> = List(6) { null },
     val settings: LauncherSettings = LauncherSettings(),
     val isDarkModeActive: Boolean = false,
@@ -123,7 +124,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val radialApps = (0 until settings.radialSlotCount).map { idx ->
             settings.radialSlots.getOrNull(idx)?.let { key -> appByKey[key] }
         }
-        val filtered = FuzzyMatcher.filterAndRank(apps, flags.searchQuery) { it.label }
+        val visibleApps = apps.filterNot { it.componentKey in settings.hiddenAppKeys }
+        val hiddenApps = apps.filter { it.componentKey in settings.hiddenAppKeys }
+        val filtered = FuzzyMatcher.filterAndRank(visibleApps, flags.searchQuery) { it.label }
         val darkActive = if (settings.autoDarkModeSchedule) {
             flags.isAutoDarkWindowActive
         } else {
@@ -133,6 +136,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         LauncherUiState(
             allApps = apps,
             filteredApps = filtered,
+            hiddenApps = hiddenApps,
             radialApps = radialApps,
             settings = settings,
             isDarkModeActive = darkActive,
@@ -194,7 +198,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchQuery.value = query
         val state = uiState.value
         if (state.settings.autoLaunchSingleMatch && query.trim().length >= 2) {
-            val matches = FuzzyMatcher.filterAndRank(state.allApps, query) { it.label }
+            val visible = state.allApps.filterNot { it.componentKey in state.settings.hiddenAppKeys }
+            val matches = FuzzyMatcher.filterAndRank(visible, query) { it.label }
             if (matches.size == 1) {
                 launchApp(matches.first())
             }
@@ -208,6 +213,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openAppInfo(appInfo: AppInfo) {
         appRepository.openAppInfo(appInfo)
+    }
+
+    fun hideApp(appInfo: AppInfo) {
+        viewModelScope.launch { settingsRepository.hideApp(appInfo.componentKey) }
+    }
+
+    fun restoreApp(componentKey: String) {
+        viewModelScope.launch { settingsRepository.restoreApp(componentKey) }
+    }
+
+    fun restoreAllHiddenApps() {
+        viewModelScope.launch { settingsRepository.restoreAllApps() }
     }
 
     fun openSlotPicker(slotIndex: Int) {

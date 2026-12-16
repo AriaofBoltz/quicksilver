@@ -63,14 +63,17 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.BuildConfig
+import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
 import com.quicksilver.launcher.model.ThemePreset
+import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
@@ -85,6 +88,7 @@ private enum class ConfigTab(val label: String) {
 @Composable
 fun SettingsOverlay(
     settings: LauncherSettings,
+    hiddenApps: List<AppInfo>,
     isDarkModeActive: Boolean,
     mediaState: MediaState,
     onBackdropModeChange: (BackdropMode) -> Unit,
@@ -99,6 +103,8 @@ fun SettingsOverlay(
     onShowDrawerIconsChange: (Boolean) -> Unit,
     onAutoLaunchChange: (Boolean) -> Unit,
     onRadialSlotCountChange: (Int) -> Unit,
+    onRestoreApp: (String) -> Unit,
+    onRestoreAllHiddenApps: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -417,6 +423,102 @@ fun SettingsOverlay(
                                         checked = settings.customNotificationsEnabled,
                                         onToggle = { onCustomNotificationsChange(!settings.customNotificationsEnabled) }
                                     )
+                                }
+
+                                // Hidden Apps Card
+                                SettingsSectionCard(
+                                    title = if (hiddenApps.isEmpty()) "HIDDEN APPS" else "HIDDEN APPS (${hiddenApps.size})"
+                                ) {
+                                    if (hiddenApps.isEmpty()) {
+                                        Text(
+                                            text = "No hidden apps — long-press any app in the drawer to hide it.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = QuicksilverColors.TextMuted,
+                                            modifier = Modifier.padding(vertical = 4.dp)
+                                        )
+                                    } else {
+                                        hiddenApps.forEachIndexed { idx, app ->
+                                            if (idx > 0) CardItemDivider()
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    AppGlyph(
+                                                        drawable = app.icon,
+                                                        label = app.label,
+                                                        iconColorMode = settings.iconColorMode,
+                                                        size = 20.dp
+                                                    )
+                                                    Spacer(modifier = Modifier.width(10.dp))
+                                                    Text(
+                                                        text = app.label,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = QuicksilverColors.TextPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+
+                                                val pillShape = RoundedCornerShape(10.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(pillShape)
+                                                        .background(
+                                                            QuicksilverColors.CobaltPanel.copy(alpha = 0.55f),
+                                                            pillShape
+                                                        )
+                                                        .border(1.dp, QuicksilverColors.ChromeMid, pillShape)
+                                                        .clickable {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            onRestoreApp(app.componentKey)
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "RESTORE",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = QuicksilverColors.CobaltIce
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (hiddenApps.size > 1) {
+                                            CardItemDivider()
+                                            val pillShape = RoundedCornerShape(10.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(pillShape)
+                                                    .background(
+                                                        QuicksilverColors.CobaltGlow.copy(alpha = 0.45f),
+                                                        pillShape
+                                                    )
+                                                    .border(1.dp, QuicksilverColors.ChromeHighlight, pillShape)
+                                                    .clickable {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        onRestoreAllHiddenApps()
+                                                    }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "RESTORE ALL APPS",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = QuicksilverColors.ChromeHighlight
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 

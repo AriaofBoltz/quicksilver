@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.IconColorMode
@@ -38,6 +39,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_DRAWER_ICONS = booleanPreferencesKey("show_drawer_icons")
         val AUTO_LAUNCH_SINGLE = booleanPreferencesKey("auto_launch_single_match")
         val RADIAL_SLOT_COUNT = intPreferencesKey("radial_slot_count")
+        val HIDDEN_APP_KEYS = stringSetPreferencesKey("hidden_app_keys")
         fun radialSlot(index: Int) = stringPreferencesKey("radial_slot_$index")
     }
 
@@ -81,6 +83,7 @@ class SettingsRepository(private val context: Context) {
             showDrawerIcons = prefs[Keys.SHOW_DRAWER_ICONS] ?: false,
             autoLaunchSingleMatch = prefs[Keys.AUTO_LAUNCH_SINGLE] ?: true,
             radialSlotCount = (prefs[Keys.RADIAL_SLOT_COUNT] ?: 6).coerceIn(6, 8),
+            hiddenAppKeys = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet(),
             radialSlots = slots
         )
     }
@@ -146,6 +149,26 @@ class SettingsRepository(private val context: Context) {
             } else {
                 prefs[Keys.radialSlot(index)] = componentKey
             }
+        }
+    }
+
+    suspend fun hideApp(componentKey: String) {
+        context.quicksilverDataStore.edit { prefs ->
+            val current = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet()
+            prefs[Keys.HIDDEN_APP_KEYS] = current + componentKey
+        }
+    }
+
+    suspend fun restoreApp(componentKey: String) {
+        context.quicksilverDataStore.edit { prefs ->
+            val current = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet()
+            prefs[Keys.HIDDEN_APP_KEYS] = current - componentKey
+        }
+    }
+
+    suspend fun restoreAllApps() {
+        context.quicksilverDataStore.edit { prefs ->
+            prefs.remove(Keys.HIDDEN_APP_KEYS)
         }
     }
 }

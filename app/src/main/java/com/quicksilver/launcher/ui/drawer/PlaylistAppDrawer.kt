@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -74,6 +77,7 @@ fun PlaylistAppDrawer(
     iconColorMode: IconColorMode,
     onSearchQueryChange: (String) -> Unit,
     onLaunchApp: (AppInfo) -> Unit,
+    onHideApp: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -84,6 +88,7 @@ fun PlaylistAppDrawer(
     val haptic = LocalHapticFeedback.current
 
     var scrubbingLetter by remember { mutableStateOf<Char?>(null) }
+    var actionTargetApp by remember { mutableStateOf<AppInfo?>(null) }
 
     val availableLetters = remember(apps) {
         apps.map { it.indexLetter }.toSet()
@@ -209,7 +214,7 @@ fun PlaylistAppDrawer(
                                         },
                                         onLongClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenAppInfo(app)
+                                            actionTargetApp = app
                                         }
                                     )
                                 }
@@ -327,6 +332,125 @@ fun PlaylistAppDrawer(
                                 .clickable { onSearchQueryChange("") }
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // Long-press App Action Dialog (Hide from list / App Info)
+        val selectedApp = actionTargetApp
+        if (selectedApp != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(QuicksilverColors.OledCanvas.copy(alpha = 0.65f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { actionTargetApp = null }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ChamferedCobaltPanel(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        ),
+                    topStartChamfer = 14.dp,
+                    topEndChamfer = 14.dp,
+                    bottomEndChamfer = 14.dp,
+                    bottomStartChamfer = 14.dp,
+                    panelAlpha = 0.96f
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(30.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            QuicksilverColors.ChromeBright,
+                                            QuicksilverColors.ChromeHighlight,
+                                            QuicksilverColors.ChromeMid
+                                        )
+                                    )
+                                )
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "APP // ${selectedApp.label.uppercase()}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = QuicksilverColors.TextOnChrome,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clickable { actionTargetApp = null },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CloseGlyphIcon(size = 10.dp, tint = QuicksilverColors.TextOnChrome)
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val btnShape = RoundedCornerShape(10.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(btnShape)
+                                    .background(QuicksilverColors.CobaltGlow.copy(alpha = 0.65f), btnShape)
+                                    .border(1.dp, QuicksilverColors.ChromeHighlight, btnShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onHideApp(selectedApp)
+                                        actionTargetApp = null
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "HIDE FROM LIST",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = QuicksilverColors.ChromeHighlight
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(btnShape)
+                                    .background(QuicksilverColors.CobaltDeep, btnShape)
+                                    .border(1.dp, QuicksilverColors.DividerCobalt, btnShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onOpenAppInfo(selectedApp)
+                                        actionTargetApp = null
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "APP INFO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = QuicksilverColors.CobaltIce
+                                )
+                            }
+                        }
                     }
                 }
             }

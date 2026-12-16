@@ -17,13 +17,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +88,7 @@ fun QuickAccessShade(
     iconColorMode: IconColorMode,
     showQuickAccess: Boolean,
     showNotifications: Boolean,
+    respectSystemStatusBar: Boolean = false,
     onToggleFlashlight: () -> Unit,
     onToggleBluetooth: () -> Unit,
     onCycleRingerMode: () -> Unit,
@@ -143,7 +151,15 @@ fun QuickAccessShade(
                     }
                 )
             }
-            .displayCutoutPadding()
+            .then(
+                if (respectSystemStatusBar) {
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
+                    )
+                } else {
+                    Modifier.displayCutoutPadding()
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.TopCenter
     ) {

@@ -20,6 +20,10 @@ import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
+import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.quicksilver.launcher.model.NetworkKind
 import com.quicksilver.launcher.model.RingerState
@@ -46,12 +50,16 @@ class SystemControlsBridge(private val context: Context) {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val cameraManager =
         context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    private val telephonyManager =
+        context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
 
     private val _statusState = MutableStateFlow(SystemStatusState())
     val statusState: StateFlow<SystemStatusState> = _statusState.asStateFlow()
 
     private var isStarted = false
     private var torchCameraId: String? = null
+    private var latestOverrideNetworkType: Int = 0
+    private var telephonyCallback: Any? = null
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -104,6 +112,7 @@ class SystemControlsBridge(private val context: Context) {
                 cameraManager.registerTorchCallback(torchCallback, null)
             } catch (_: Throwable) {
             }
+            registerTelephonyObserver()
             isStarted = true
         }
         refreshSnapshot()
@@ -111,6 +120,7 @@ class SystemControlsBridge(private val context: Context) {
 
     fun stop() {
         if (!isStarted) return
+        unregisterTelephonyObserver()
         try {
             context.unregisterReceiver(systemReceiver)
         } catch (_: Throwable) {
@@ -190,12 +200,80 @@ class SystemControlsBridge(private val context: Context) {
             kind == NetworkKind.CELLULAR
         }
 
+        val cellularTag = resolveCellularTag(kind)
+
         _statusState.update {
             it.copy(
                 networkKind = kind,
+                cellularTag = cellularTag,
                 isWifiEnabled = wifiOn,
                 isMobileDataEnabled = mobileDataOn
             )
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun resolveCellularTag(activeKind: NetworkKind): String {
+        val tm = telephonyManager ?: return if (activeKind == NetworkKind.CELLULAR) "CELL" else ":("
+        val hasPhonePerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasPhonePerm) {
+            return if (activeKind == NetworkKind.CELLULAR) "CELL" else ":("
+        }
+
+        return try {
+            if (tm.simState != TelephonyManager.SIM_STATE_READY) {
+                ":("
+            } else {
+                val dataType = tm.dataNetworkType
+                mapCellularTag(dataType, latestOverrideNetworkType)
+            }
+        } catch (_: Throwable) {
+            if (activeKind == NetworkKind.CELLULAR) "CELL" else ":("
+        }
+    }
+
+    private fun registerTelephonyObserver() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val tm = telephonyManager ?: return
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_PHONE_STATE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            val cb = DisplayInfoCallback { overrideType ->
+                latestOverrideNetworkType = overrideType
+                updateNetworkAndRadios()
+            }
+            tm.registerTelephonyCallback(context.mainExecutor, cb)
+            telephonyCallback = cb
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun unregisterTelephonyObserver() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val tm = telephonyManager ?: return
+        val cb = telephonyCallback as? TelephonyCallback ?: return
+        try {
+            tm.unregisterTelephonyCallback(cb)
+        } catch (_: Throwable) {
+        }
+        telephonyCallback = null
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private class DisplayInfoCallback(
+        private val onChanged: (Int) -> Unit
+    ) : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
+        override fun onDisplayInfoChanged(telephonyDisplayInfo: TelephonyDisplayInfo) {
+            onChanged(telephonyDisplayInfo.overrideNetworkType)
         }
     }
 
@@ -406,6 +484,51 @@ class SystemControlsBridge(private val context: Context) {
         try {
             context.startActivity(Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
         } catch (_: Throwable) {
+        }
+    }
+
+    companion object {
+        private const val OVERRIDE_NONE = 0
+        private const val OVERRIDE_LTE_CA = 1
+        private const val OVERRIDE_LTE_ADVANCED_PRO = 2
+        private const val OVERRIDE_NR_NSA = 3
+        private const val OVERRIDE_NR_NSA_MMWAVE = 4
+        private const val OVERRIDE_NR_ADVANCED = 5
+
+        fun mapCellularTag(networkType: Int, overrideNetworkType: Int = OVERRIDE_NONE): String {
+            if (overrideNetworkType == OVERRIDE_NR_NSA ||
+                overrideNetworkType == OVERRIDE_NR_NSA_MMWAVE ||
+                overrideNetworkType == OVERRIDE_NR_ADVANCED
+            ) {
+                return "5G"
+            }
+            if (overrideNetworkType == OVERRIDE_LTE_CA ||
+                overrideNetworkType == OVERRIDE_LTE_ADVANCED_PRO
+            ) {
+                return "4G"
+            }
+
+            return when (networkType) {
+                TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+                TelephonyManager.NETWORK_TYPE_HSPAP -> "H+"
+                TelephonyManager.NETWORK_TYPE_UMTS,
+                TelephonyManager.NETWORK_TYPE_EVDO_0,
+                TelephonyManager.NETWORK_TYPE_EVDO_A,
+                TelephonyManager.NETWORK_TYPE_HSDPA,
+                TelephonyManager.NETWORK_TYPE_HSUPA,
+                TelephonyManager.NETWORK_TYPE_HSPA,
+                TelephonyManager.NETWORK_TYPE_EVDO_B,
+                TelephonyManager.NETWORK_TYPE_EHRPD,
+                TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
+                TelephonyManager.NETWORK_TYPE_GPRS,
+                TelephonyManager.NETWORK_TYPE_EDGE,
+                TelephonyManager.NETWORK_TYPE_CDMA,
+                TelephonyManager.NETWORK_TYPE_1xRTT,
+                TelephonyManager.NETWORK_TYPE_IDEN,
+                TelephonyManager.NETWORK_TYPE_GSM -> "2G"
+                else -> ":("
+            }
         }
     }
 }

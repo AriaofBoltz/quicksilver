@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +54,7 @@ import com.quicksilver.launcher.ui.viewmodel.LauncherUiState
 fun HomeScreen(
     uiState: LauncherUiState,
     onLaunchApp: (AppInfo) -> Unit,
+    onHideApp: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
     onEditSlot: (Int) -> Unit,
     onOpenDrawer: (Boolean) -> Unit,
@@ -119,11 +126,18 @@ fun HomeScreen(
             }
     ) {
         // Main sparse Home layout
-        val topPadding = if (uiState.settings.customStatusBarEnabled) 4.dp else 12.dp
+        val topPadding = if (uiState.settings.customStatusBarEnabled) 4.dp else 10.dp
+        val systemTopInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (uiState.settings.customStatusBarEnabled) Modifier else Modifier.statusBarsPadding())
+                .then(
+                    if (uiState.settings.customStatusBarEnabled) {
+                        Modifier
+                    } else {
+                        Modifier.windowInsetsPadding(systemTopInsets.only(WindowInsetsSides.Top))
+                    }
+                )
                 .navigationBarsPadding()
                 .padding(start = 18.dp, end = 18.dp, top = topPadding, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,6 +248,7 @@ fun HomeScreen(
                 iconColorMode = uiState.settings.iconColorMode,
                 showQuickAccess = uiState.settings.customQuickAccessEnabled,
                 showNotifications = uiState.settings.customNotificationsEnabled,
+                respectSystemStatusBar = !uiState.settings.customStatusBarEnabled,
                 onToggleFlashlight = onToggleFlashlight,
                 onToggleBluetooth = onToggleBluetooth,
                 onCycleRingerMode = onCycleRingerMode,
@@ -275,6 +290,7 @@ fun HomeScreen(
                 iconColorMode = uiState.settings.iconColorMode,
                 onSearchQueryChange = onSearchQueryChange,
                 onLaunchApp = onLaunchApp,
+                onHideApp = onHideApp,
                 onOpenAppInfo = onOpenAppInfo,
                 onClose = onCloseDrawer
             )

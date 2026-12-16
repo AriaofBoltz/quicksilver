@@ -1,14 +1,19 @@
 package com.quicksilver.launcher
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,6 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quicksilver.launcher.ui.home.HomeScreen
@@ -46,9 +54,27 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            var askedPhonePerm by remember { mutableStateOf(false) }
+            val phonePermLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    viewModel.onResume()
+                }
+            }
 
             LaunchedEffect(uiState.settings.customStatusBarEnabled) {
                 syncSystemStatusBar(uiState.settings.customStatusBarEnabled)
+                if (uiState.settings.customStatusBarEnabled && !askedPhonePerm) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.READ_PHONE_STATE
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        askedPhonePerm = true
+                        phonePermLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+                    }
+                }
             }
 
             QuicksilverTheme(
@@ -73,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     HomeScreen(
                         uiState = uiState,
                         onLaunchApp = viewModel::launchApp,
+                        onHideApp = viewModel::hideApp,
                         onOpenAppInfo = viewModel::openAppInfo,
                         onEditSlot = viewModel::openSlotPicker,
                         onOpenDrawer = viewModel::openDrawer,
@@ -123,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         SettingsOverlay(
                             settings = uiState.settings,
+                            hiddenApps = uiState.hiddenApps,
                             isDarkModeActive = uiState.isDarkModeActive,
                             mediaState = uiState.mediaState,
                             onBackdropModeChange = viewModel::setBackdropMode,
@@ -137,6 +165,8 @@ class MainActivity : ComponentActivity() {
                             onShowDrawerIconsChange = viewModel::setShowDrawerIcons,
                             onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
                             onRadialSlotCountChange = viewModel::setRadialSlotCount,
+                            onRestoreApp = viewModel::restoreApp,
+                            onRestoreAllHiddenApps = viewModel::restoreAllHiddenApps,
                             onDismiss = viewModel::closeSettings
                         )
                     }
