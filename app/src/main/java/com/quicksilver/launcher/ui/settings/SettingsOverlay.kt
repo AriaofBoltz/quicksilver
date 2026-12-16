@@ -2,20 +2,34 @@ package com.quicksilver.launcher.ui.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,10 +51,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.quicksilver.launcher.BuildConfig
 import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
@@ -48,6 +67,12 @@ import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
 import kotlin.math.roundToInt
+
+private enum class ConfigTab(val label: String) {
+    APPEARANCE("STYLE"),
+    SHELL("SHELL"),
+    SYSTEM("SYSTEM")
+}
 
 @Composable
 fun SettingsOverlay(
@@ -59,6 +84,9 @@ fun SettingsOverlay(
     onCustomColorHueChange: (Float) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onAutoDarkModeScheduleChange: (Boolean) -> Unit,
+    onCustomStatusBarChange: (Boolean) -> Unit,
+    onCustomQuickAccessChange: (Boolean) -> Unit,
+    onCustomNotificationsChange: (Boolean) -> Unit,
     onMonochromeIconsChange: (Boolean) -> Unit,
     onShowDrawerIconsChange: (Boolean) -> Unit,
     onAutoLaunchChange: (Boolean) -> Unit,
@@ -67,34 +95,44 @@ fun SettingsOverlay(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var activeTab by remember { mutableStateOf(ConfigTab.APPEARANCE) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(QuicksilverColors.OledCanvas.copy(alpha = 0.72f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 28.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         ChamferedCobaltPanel(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 580.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
             topStartChamfer = 16.dp,
             topEndChamfer = 16.dp,
-            bottomEndChamfer = 14.dp,
-            bottomStartChamfer = 14.dp,
+            bottomEndChamfer = 16.dp,
+            bottomStartChamfer = 16.dp,
             panelAlpha = 0.96f
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Chrome Header
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Sticky Brushed-Chrome Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(32.dp)
+                        .height(34.dp)
                         .background(
                             Brush.horizontalGradient(
                                 colors = listOf(
@@ -116,189 +154,306 @@ fun SettingsOverlay(
                     Box(
                         modifier = Modifier
                             .size(26.dp)
-                            .clickable { onDismiss() },
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onDismiss()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         CloseGlyphIcon(size = 12.dp, tint = QuicksilverColors.TextOnChrome)
                     }
                 }
 
-                Column(
+                // Segmented Category Tab Bar
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .background(QuicksilverColors.CobaltDeep.copy(alpha = 0.75f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Color Theme Selector
-                    Text(
-                        text = "COLOR THEME",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuicksilverColors.TextMuted
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ThemePreset.entries.forEach { preset ->
-                            SelectableChip(
-                                text = preset.displayName,
-                                selected = settings.themePreset == preset,
-                                onClick = { onThemePresetChange(preset) },
-                                modifier = Modifier.weight(1f)
+                    ConfigTab.entries.forEach { tab ->
+                        val selected = activeTab == tab
+                        val tabShape = RoundedCornerShape(10.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(tabShape)
+                                .background(
+                                    if (selected) QuicksilverColors.CobaltGlow.copy(alpha = 0.85f)
+                                    else Color.Transparent,
+                                    tabShape
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) QuicksilverColors.ChromeHighlight.copy(alpha = 0.85f)
+                                    else QuicksilverColors.DividerCobalt.copy(alpha = 0.5f),
+                                    shape = tabShape
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    activeTab = tab
+                                }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) QuicksilverColors.ChromeHighlight else QuicksilverColors.TextMuted
                             )
                         }
                     }
+                }
 
-                    if (settings.themePreset == ThemePreset.CUSTOM) {
-                        CustomHuePicker(
-                            hue = settings.customColorHue,
-                            onHueChange = onCustomColorHueChange
-                        )
-                    }
-
-                    // Backdrop Selector
-                    Text(
-                        text = "BACKDROP SURFACE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuicksilverColors.TextMuted
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                // Tab Content Body
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+                    label = "configTabContent"
+                ) { tab ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        BackdropMode.entries.forEach { mode ->
-                            val selected = settings.backdropMode == mode
-                            SelectableChip(
-                                text = when (mode) {
-                                    BackdropMode.WALLPAPER_SCRIM -> "WALLPAPER"
-                                    BackdropMode.STEEL_Y2K -> "STEEL Y2K"
-                                    BackdropMode.OLED_DARK -> "OLED"
-                                },
-                                selected = selected,
-                                onClick = { onBackdropModeChange(mode) },
-                                modifier = Modifier.weight(1f)
-                            )
+                        when (tab) {
+                            ConfigTab.APPEARANCE -> {
+                                // Theme & Palette Card
+                                SettingsSectionCard(title = "THEME & COLOR") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        ThemePreset.entries.forEach { preset ->
+                                            val dotColor = when (preset) {
+                                                ThemePreset.COBALT -> Color(0xFF4B64DE)
+                                                ThemePreset.ORANGE -> Color(0xFFE86A1E)
+                                                ThemePreset.CUSTOM -> Color.hsv(
+                                                    settings.customColorHue.coerceIn(0f, 360f),
+                                                    0.72f,
+                                                    0.90f
+                                                )
+                                            }
+                                            SelectablePillChip(
+                                                text = preset.displayName,
+                                                selected = settings.themePreset == preset,
+                                                dotColor = dotColor,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onThemePresetChange(preset)
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+
+                                    AnimatedVisibility(visible = settings.themePreset == ThemePreset.CUSTOM) {
+                                        Column {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            CustomHuePicker(
+                                                hue = settings.customColorHue,
+                                                onHueChange = onCustomColorHueChange
+                                            )
+                                        }
+                                    }
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Dark Mode",
+                                        subtitle = if (settings.autoDarkModeSchedule) {
+                                            if (isDarkModeActive) "Scheduled ON (19:00–21:00)"
+                                            else "Scheduled OFF until 19:00"
+                                        } else {
+                                            "Low-glare obsidian & gunmetal chrome"
+                                        },
+                                        checked = isDarkModeActive,
+                                        onToggle = {
+                                            if (settings.autoDarkModeSchedule) {
+                                                onAutoDarkModeScheduleChange(false)
+                                                onDarkModeChange(!isDarkModeActive)
+                                            } else {
+                                                onDarkModeChange(!settings.darkModeEnabled)
+                                            }
+                                        }
+                                    )
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Auto Dark (7PM – 9PM)",
+                                        subtitle = "Turn on at 19:00 and off at 21:00",
+                                        checked = settings.autoDarkModeSchedule,
+                                        onToggle = { onAutoDarkModeScheduleChange(!settings.autoDarkModeSchedule) }
+                                    )
+                                }
+
+                                // Backdrop Card
+                                SettingsSectionCard(title = "BACKDROP SURFACE") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        BackdropMode.entries.forEach { mode ->
+                                            SelectablePillChip(
+                                                text = when (mode) {
+                                                    BackdropMode.WALLPAPER_SCRIM -> "WALLPAPER"
+                                                    BackdropMode.STEEL_Y2K -> "STEEL"
+                                                    BackdropMode.OLED_DARK -> "OLED"
+                                                },
+                                                selected = settings.backdropMode == mode,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onBackdropModeChange(mode)
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Icons Card
+                                SettingsSectionCard(title = "ICONOGRAPHY") {
+                                    SettingSwitchRow(
+                                        title = "Silver Monochrome Icons",
+                                        subtitle = "Tint radial, drawer & notification icons",
+                                        checked = settings.monochromeIcons,
+                                        onToggle = { onMonochromeIconsChange(!settings.monochromeIcons) }
+                                    )
+                                    CardItemDivider()
+                                    SettingSwitchRow(
+                                        title = "Playlist Drawer Icons",
+                                        subtitle = "Show compact icons beside app names",
+                                        checked = settings.showDrawerIcons,
+                                        onToggle = { onShowDrawerIconsChange(!settings.showDrawerIcons) }
+                                    )
+                                }
+                            }
+
+                            ConfigTab.SHELL -> {
+                                // Radial Hub & Search Card
+                                SettingsSectionCard(title = "RADIAL HUB & SEARCH") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        SelectablePillChip(
+                                            text = "6 SLOTS",
+                                            selected = settings.radialSlotCount == 6,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onRadialSlotCountChange(6)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        SelectablePillChip(
+                                            text = "8 SLOTS",
+                                            selected = settings.radialSlotCount == 8,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onRadialSlotCountChange(8)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Instant Auto-Launch",
+                                        subtitle = "Launch when 1 search match remains",
+                                        checked = settings.autoLaunchSingleMatch,
+                                        onToggle = { onAutoLaunchChange(!settings.autoLaunchSingleMatch) }
+                                    )
+                                }
+
+                                // Custom System Shell Card
+                                SettingsSectionCard(title = "CUSTOM SYSTEM SHELL") {
+                                    SettingSwitchRow(
+                                        title = "Custom Status Bar",
+                                        subtitle = "Hide Android bar & use Neo-Y2K strip",
+                                        checked = settings.customStatusBarEnabled,
+                                        onToggle = { onCustomStatusBarChange(!settings.customStatusBarEnabled) }
+                                    )
+                                    CardItemDivider()
+                                    SettingSwitchRow(
+                                        title = "Quick Access Shade",
+                                        subtitle = "Caustic sphere toggles & scrubbers",
+                                        checked = settings.customQuickAccessEnabled,
+                                        onToggle = { onCustomQuickAccessChange(!settings.customQuickAccessEnabled) }
+                                    )
+                                    CardItemDivider()
+                                    SettingSwitchRow(
+                                        title = "Notification Center",
+                                        subtitle = "Swipeable alerts with app icons",
+                                        checked = settings.customNotificationsEnabled,
+                                        onToggle = { onCustomNotificationsChange(!settings.customNotificationsEnabled) }
+                                    )
+                                }
+                            }
+
+                            ConfigTab.SYSTEM -> {
+                                SettingsSectionCard(title = "INTEGRATIONS & PERMISSIONS") {
+                                    SettingActionRow(
+                                        title = "Notification & Media Access",
+                                        subtitle = if (mediaState.hasPermission) {
+                                            "Listener active for Media HUD & alerts"
+                                        } else {
+                                            "Grant access for Media HUD & notifications"
+                                        },
+                                        actionLabel = if (mediaState.hasPermission) "ACTIVE" else "ENABLE",
+                                        highlight = !mediaState.hasPermission,
+                                        onClick = {
+                                            try {
+                                                context.startActivity(
+                                                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                )
+                                            } catch (_: Throwable) {
+                                            }
+                                        }
+                                    )
+
+                                    CardItemDivider()
+
+                                    SettingActionRow(
+                                        title = "Default Home Launcher",
+                                        subtitle = "Set Quicksilver as your system Home app",
+                                        actionLabel = "OPEN",
+                                        highlight = false,
+                                        onClick = {
+                                            try {
+                                                context.startActivity(
+                                                    Intent(Settings.ACTION_HOME_SETTINGS).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                )
+                                            } catch (_: Throwable) {
+                                            }
+                                        }
+                                    )
+                                }
+
+                                // Subtle Version Footer
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "QUICKSILVER v${BuildConfig.VERSION_NAME} // GPL-3.0",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = QuicksilverColors.TextMuted.copy(alpha = 0.78f)
+                                    )
+                                }
+                            }
                         }
                     }
-
-                    // Radial Slot Count
-                    Text(
-                        text = "RADIAL CHROME SLOTS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QuicksilverColors.TextMuted
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SelectableChip(
-                            text = "6 SLOTS",
-                            selected = settings.radialSlotCount == 6,
-                            onClick = { onRadialSlotCountChange(6) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        SelectableChip(
-                            text = "8 SLOTS",
-                            selected = settings.radialSlotCount == 8,
-                            onClick = { onRadialSlotCountChange(8) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    SectionDivider()
-
-                    // Dark Mode & Auto Schedule
-                    SettingToggleRow(
-                        title = "DARK MODE",
-                        subtitle = if (settings.autoDarkModeSchedule) {
-                            if (isDarkModeActive) "Scheduled ON (19:00–21:00)"
-                            else "Scheduled OFF until 19:00"
-                        } else {
-                            "Dimmed obsidian panels & gunmetal chrome"
-                        },
-                        checked = isDarkModeActive,
-                        onToggle = {
-                            if (settings.autoDarkModeSchedule) {
-                                onAutoDarkModeScheduleChange(false)
-                                onDarkModeChange(!isDarkModeActive)
-                            } else {
-                                onDarkModeChange(!settings.darkModeEnabled)
-                            }
-                        }
-                    )
-
-                    SettingToggleRow(
-                        title = "AUTO DARK (7PM – 9PM)",
-                        subtitle = "Enable at 19:00 and disable at 21:00",
-                        checked = settings.autoDarkModeSchedule,
-                        onToggle = { onAutoDarkModeScheduleChange(!settings.autoDarkModeSchedule) }
-                    )
-
-                    SectionDivider()
-
-                    // Toggles
-                    SettingToggleRow(
-                        title = "SILVER MONOCHROME ICONS",
-                        subtitle = "Tint radial & drawer icons into chrome silver",
-                        checked = settings.monochromeIcons,
-                        onToggle = { onMonochromeIconsChange(!settings.monochromeIcons) }
-                    )
-
-                    SettingToggleRow(
-                        title = "PLAYLIST DRAWER ICONS",
-                        subtitle = "Show compact icons beside app names",
-                        checked = settings.showDrawerIcons,
-                        onToggle = { onShowDrawerIconsChange(!settings.showDrawerIcons) }
-                    )
-
-                    SettingToggleRow(
-                        title = "INSTANT AUTO-LAUNCH",
-                        subtitle = "Launch immediately when 1 search match remains",
-                        checked = settings.autoLaunchSingleMatch,
-                        onToggle = { onAutoLaunchChange(!settings.autoLaunchSingleMatch) }
-                    )
-
-                    SectionDivider()
-
-                    // Inline Media HUD Permission Row
-                    SettingActionRow(
-                        title = "INLINE MEDIA HUD",
-                        subtitle = if (mediaState.hasPermission) {
-                            "Media session listener active"
-                        } else {
-                            "Grant notification access to display now-playing controls"
-                        },
-                        actionLabel = if (mediaState.hasPermission) "ACTIVE" else "ENABLE",
-                        highlight = !mediaState.hasPermission,
-                        onClick = {
-                            try {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                )
-                            } catch (_: Throwable) {
-                            }
-                        }
-                    )
-
-                    // Default Home App shortcut
-                    SettingActionRow(
-                        title = "DEFAULT HOME LAUNCHER",
-                        subtitle = "Set Quicksilver as your system Home app",
-                        actionLabel = "OPEN",
-                        highlight = false,
-                        onClick = {
-                            try {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_HOME_SETTINGS).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                )
-                            } catch (_: Throwable) {
-                            }
-                        }
-                    )
                 }
             }
         }
@@ -306,26 +461,67 @@ fun SettingsOverlay(
 }
 
 @Composable
-private fun SelectableChip(
+private fun SettingsSectionCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cardShape = RoundedCornerShape(14.dp)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            color = QuicksilverColors.CobaltIce.copy(alpha = 0.82f),
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(QuicksilverColors.CobaltDeep.copy(alpha = 0.78f), cardShape)
+                .border(1.dp, QuicksilverColors.DividerCobalt, cardShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun SelectablePillChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dotColor: Color? = null
 ) {
-    Box(
+    val shape = RoundedCornerShape(10.dp)
+    Row(
         modifier = modifier
+            .clip(shape)
             .background(
-                if (selected) QuicksilverColors.CobaltGlow.copy(alpha = 0.72f)
-                else QuicksilverColors.CobaltDeep.copy(alpha = 0.85f)
+                if (selected) QuicksilverColors.CobaltGlow.copy(alpha = 0.78f)
+                else QuicksilverColors.CobaltPanel.copy(alpha = 0.40f),
+                shape
             )
             .border(
                 width = 1.dp,
-                color = if (selected) QuicksilverColors.ChromeHighlight else QuicksilverColors.DividerCobalt
+                color = if (selected) QuicksilverColors.ChromeHighlight else QuicksilverColors.DividerCobalt,
+                shape = shape
             )
-            .clickable { onClick() }
-            .padding(vertical = 9.dp, horizontal = 6.dp),
-        contentAlignment = Alignment.Center
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+                    .border(0.8.dp, QuicksilverColors.ChromeHighlight, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
@@ -335,16 +531,20 @@ private fun SelectableChip(
 }
 
 @Composable
-private fun SettingToggleRow(
+private fun SettingSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
     onToggle: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggle() }
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle()
+            }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -352,7 +552,7 @@ private fun SettingToggleRow(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = QuicksilverColors.TextPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -362,23 +562,46 @@ private fun SettingToggleRow(
                 color = QuicksilverColors.TextMuted
             )
         }
+        NeoPillSwitch(checked = checked)
+    }
+}
+
+@Composable
+private fun NeoPillSwitch(checked: Boolean) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) QuicksilverColors.CobaltGlow else QuicksilverColors.CobaltPanel.copy(alpha = 0.45f),
+        animationSpec = tween(180),
+        label = "switchTrack"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 18.dp else 2.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "switchThumb"
+    )
+    val pillShape = RoundedCornerShape(12.dp)
+
+    Box(
+        modifier = Modifier
+            .width(40.dp)
+            .height(22.dp)
+            .clip(pillShape)
+            .background(trackColor, pillShape)
+            .border(
+                width = 1.dp,
+                color = if (checked) QuicksilverColors.ChromeHighlight else QuicksilverColors.DividerCobalt,
+                shape = pillShape
+            ),
+        contentAlignment = Alignment.CenterStart
+    ) {
         Box(
             modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(16.dp)
+                .clip(CircleShape)
                 .background(
-                    if (checked) QuicksilverColors.CobaltGlow else QuicksilverColors.CobaltDeep
+                    if (checked) QuicksilverColors.ChromeHighlight else QuicksilverColors.ChromeMid
                 )
-                .border(
-                    width = 1.dp,
-                    color = if (checked) QuicksilverColors.ChromeHighlight else QuicksilverColors.DividerCobalt
-                )
-                .padding(horizontal = 10.dp, vertical = 5.dp)
-        ) {
-            Text(
-                text = if (checked) "ON" else "OFF",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (checked) QuicksilverColors.AccentFocus else QuicksilverColors.TextMuted
-            )
-        }
+        )
     }
 }
 
@@ -390,10 +613,15 @@ private fun SettingActionRow(
     highlight: Boolean,
     onClick: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    val pillShape = RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -401,7 +629,7 @@ private fun SettingActionRow(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = QuicksilverColors.TextPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -413,12 +641,18 @@ private fun SettingActionRow(
         }
         Box(
             modifier = Modifier
-                .background(QuicksilverColors.CobaltDeep)
+                .clip(pillShape)
+                .background(
+                    if (highlight) QuicksilverColors.CobaltGlow.copy(alpha = 0.55f)
+                    else QuicksilverColors.CobaltPanel.copy(alpha = 0.45f),
+                    pillShape
+                )
                 .border(
                     width = 1.dp,
-                    color = if (highlight) QuicksilverColors.AccentFocus else QuicksilverColors.ChromeMid
+                    color = if (highlight) QuicksilverColors.AccentFocus else QuicksilverColors.ChromeMid,
+                    shape = pillShape
                 )
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
                 text = actionLabel,
@@ -494,11 +728,12 @@ private fun CustomHuePicker(
 }
 
 @Composable
-private fun SectionDivider() {
+private fun CardItemDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 8.dp)
             .height(1.dp)
-            .background(QuicksilverColors.DividerCobalt)
+            .background(QuicksilverColors.DividerCobalt.copy(alpha = 0.55f))
     )
 }

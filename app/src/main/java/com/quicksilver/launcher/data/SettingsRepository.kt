@@ -27,6 +27,9 @@ class SettingsRepository(private val context: Context) {
         val CUSTOM_COLOR_HUE = floatPreferencesKey("custom_color_hue")
         val DARK_MODE_ENABLED = booleanPreferencesKey("dark_mode_enabled")
         val AUTO_DARK_MODE_SCHEDULE = booleanPreferencesKey("auto_dark_mode_schedule")
+        val CUSTOM_STATUS_BAR = booleanPreferencesKey("custom_status_bar_enabled")
+        val CUSTOM_QUICK_ACCESS = booleanPreferencesKey("custom_quick_access_enabled")
+        val CUSTOM_NOTIFICATIONS = booleanPreferencesKey("custom_notifications_enabled")
         val MONOCHROME_ICONS = booleanPreferencesKey("monochrome_icons")
         val SHOW_DRAWER_ICONS = booleanPreferencesKey("show_drawer_icons")
         val AUTO_LAUNCH_SINGLE = booleanPreferencesKey("auto_launch_single_match")
@@ -55,6 +58,9 @@ class SettingsRepository(private val context: Context) {
             customColorHue = customHue,
             darkModeEnabled = prefs[Keys.DARK_MODE_ENABLED] ?: false,
             autoDarkModeSchedule = prefs[Keys.AUTO_DARK_MODE_SCHEDULE] ?: false,
+            customStatusBarEnabled = prefs[Keys.CUSTOM_STATUS_BAR] ?: true,
+            customQuickAccessEnabled = prefs[Keys.CUSTOM_QUICK_ACCESS] ?: true,
+            customNotificationsEnabled = prefs[Keys.CUSTOM_NOTIFICATIONS] ?: true,
             monochromeIcons = prefs[Keys.MONOCHROME_ICONS] ?: true,
             showDrawerIcons = prefs[Keys.SHOW_DRAWER_ICONS] ?: false,
             autoLaunchSingleMatch = prefs[Keys.AUTO_LAUNCH_SINGLE] ?: true,
@@ -81,6 +87,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoDarkModeSchedule(enabled: Boolean) {
         context.quicksilverDataStore.edit { it[Keys.AUTO_DARK_MODE_SCHEDULE] = enabled }
+    }
+
+    suspend fun setCustomStatusBarEnabled(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.CUSTOM_STATUS_BAR] = enabled }
+    }
+
+    suspend fun setCustomQuickAccessEnabled(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.CUSTOM_QUICK_ACCESS] = enabled }
+    }
+
+    suspend fun setCustomNotificationsEnabled(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.CUSTOM_NOTIFICATIONS] = enabled }
     }
 
     suspend fun setMonochromeIcons(enabled: Boolean) {

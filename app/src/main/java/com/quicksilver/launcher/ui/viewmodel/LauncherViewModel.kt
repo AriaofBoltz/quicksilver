@@ -178,6 +178,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openQuickAccess() {
+        val settings = uiState.value.settings
+        if (!settings.customQuickAccessEnabled && !settings.customNotificationsEnabled) return
         isDrawerOpen.value = false
         systemBridge.refreshSnapshot()
         isQuickAccessOpen.value = true
@@ -249,6 +251,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setAutoDarkModeSchedule(enabled: Boolean) {
         isAutoDarkWindowActive.value = DarkModeSchedule.isCurrentlyScheduled()
         viewModelScope.launch { settingsRepository.setAutoDarkModeSchedule(enabled) }
+    }
+
+    fun setCustomStatusBarEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setCustomStatusBarEnabled(enabled) }
+    }
+
+    fun setCustomQuickAccessEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setCustomQuickAccessEnabled(enabled)
+            if (!enabled && !uiState.value.settings.customNotificationsEnabled) {
+                isQuickAccessOpen.value = false
+            }
+        }
+    }
+
+    fun setCustomNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setCustomNotificationsEnabled(enabled)
+            if (!enabled && !uiState.value.settings.customQuickAccessEnabled) {
+                isQuickAccessOpen.value = false
+            }
+        }
     }
 
     fun setMonochromeIcons(enabled: Boolean) {

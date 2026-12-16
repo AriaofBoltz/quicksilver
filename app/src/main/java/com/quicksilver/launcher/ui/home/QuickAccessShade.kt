@@ -78,6 +78,8 @@ fun QuickAccessShade(
     notifications: List<NotificationItem>,
     hasNotificationPermission: Boolean,
     monochromeIcons: Boolean,
+    showQuickAccess: Boolean,
+    showNotifications: Boolean,
     onToggleFlashlight: () -> Unit,
     onToggleBluetooth: () -> Unit,
     onCycleRingerMode: () -> Unit,
@@ -154,6 +156,7 @@ fun QuickAccessShade(
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (showQuickAccess) {
             ChamferedCobaltPanel(
                 modifier = Modifier.fillMaxWidth(),
                 topStartChamfer = 14.dp,
@@ -352,17 +355,20 @@ fun QuickAccessShade(
                 }
             }
             }
+            }
 
-            // Custom Neo-Y2K Notification Center directly beneath Quick Access
-            NotificationCenterPanel(
-                notifications = notifications,
-                hasPermission = hasNotificationPermission,
-                monochromeIcons = monochromeIcons,
-                onOpenNotification = onOpenNotification,
-                onDismissNotification = onDismissNotification,
-                onClearAll = onClearAllNotifications,
-                onGrantPermission = onGrantNotificationPermission
-            )
+            if (showNotifications) {
+                // Custom Neo-Y2K Notification Center directly beneath Quick Access
+                NotificationCenterPanel(
+                    notifications = notifications,
+                    hasPermission = hasNotificationPermission,
+                    monochromeIcons = monochromeIcons,
+                    onOpenNotification = onOpenNotification,
+                    onDismissNotification = onDismissNotification,
+                    onClearAll = onClearAllNotifications,
+                    onGrantPermission = onGrantNotificationPermission
+                )
+            }
         }
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,11 +120,13 @@ fun HomeScreen(
             }
     ) {
         // Main sparse Home layout
+        val topPadding = if (uiState.settings.customStatusBarEnabled) 4.dp else 12.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (uiState.settings.customStatusBarEnabled) Modifier else Modifier.statusBarsPadding())
                 .navigationBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 10.dp),
+                .padding(start = 18.dp, end = 18.dp, top = topPadding, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -146,13 +149,19 @@ fun HomeScreen(
                         }
                     }
             ) {
-                // Custom Neo-Y2K Status Bar flush at top edge (left/right of center camera cutout)
-                QuicksilverStatusBar(
-                    systemStatus = uiState.systemStatus,
-                    notificationCount = uiState.notifications.size,
-                    onOpenQuickAccess = onOpenQuickAccess
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+                if (uiState.settings.customStatusBarEnabled) {
+                    // Custom Neo-Y2K Status Bar flush at top edge (left/right of center camera cutout)
+                    QuicksilverStatusBar(
+                        systemStatus = uiState.systemStatus,
+                        notificationCount = if (uiState.settings.customNotificationsEnabled) {
+                            uiState.notifications.size
+                        } else {
+                            0
+                        },
+                        onOpenQuickAccess = onOpenQuickAccess
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
                 // Top Status + Inline Media HUD
                 StatusMediaHud(
                     mediaState = uiState.mediaState,
@@ -224,6 +233,8 @@ fun HomeScreen(
                 notifications = uiState.notifications,
                 hasNotificationPermission = uiState.hasNotificationPermission,
                 monochromeIcons = uiState.settings.monochromeIcons,
+                showQuickAccess = uiState.settings.customQuickAccessEnabled,
+                showNotifications = uiState.settings.customNotificationsEnabled,
                 onToggleFlashlight = onToggleFlashlight,
                 onToggleBluetooth = onToggleBluetooth,
                 onCycleRingerMode = onCycleRingerMode,

@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +46,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(uiState.settings.customStatusBarEnabled) {
+                syncSystemStatusBar(uiState.settings.customStatusBarEnabled)
+            }
 
             QuicksilverTheme(
                 themePreset = uiState.settings.themePreset,
@@ -123,6 +128,9 @@ class MainActivity : ComponentActivity() {
                             onCustomColorHueChange = viewModel::setCustomColorHue,
                             onDarkModeChange = viewModel::setDarkModeEnabled,
                             onAutoDarkModeScheduleChange = viewModel::setAutoDarkModeSchedule,
+                            onCustomStatusBarChange = viewModel::setCustomStatusBarEnabled,
+                            onCustomQuickAccessChange = viewModel::setCustomQuickAccessEnabled,
+                            onCustomNotificationsChange = viewModel::setCustomNotificationsEnabled,
                             onMonochromeIconsChange = viewModel::setMonochromeIcons,
                             onShowDrawerIconsChange = viewModel::setShowDrawerIcons,
                             onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
@@ -137,22 +145,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        hideSystemStatusBar()
+        syncSystemStatusBar(viewModel.uiState.value.settings.customStatusBarEnabled)
         viewModel.onResume()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            hideSystemStatusBar()
+            syncSystemStatusBar(viewModel.uiState.value.settings.customStatusBarEnabled)
         }
     }
 
-    private fun hideSystemStatusBar() {
+    private fun hideSystemStatusBar() = syncSystemStatusBar(hide = true)
+
+    private fun syncSystemStatusBar(hide: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.statusBars())
+        if (hide) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     override fun onPause() {
