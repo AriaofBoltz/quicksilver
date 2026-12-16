@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Quicksilver Logo" width="260" />
+</p>
+
 # Quicksilver
 
 A blazingly fast, minimalistic, Neo-Y2K Android launcher built with Kotlin and Jetpack Compose (`minSdk 29`, `targetSdk 35`). Inspired by the *Kaolla2* chrome-and-cobalt design language, Quicksilver pairs a sparse home canvas with fluid gestures, custom hardware-accelerated graphics, and integrated system controls.
