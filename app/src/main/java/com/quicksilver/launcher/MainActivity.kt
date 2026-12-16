@@ -82,6 +82,10 @@ class MainActivity : ComponentActivity() {
                 customColorHue = uiState.settings.customColorHue,
                 customColorSaturation = uiState.settings.customColorSaturation,
                 customColorValue = uiState.settings.customColorValue,
+                framePreset = uiState.settings.framePreset,
+                customFrameHue = uiState.settings.customFrameHue,
+                customFrameSaturation = uiState.settings.customFrameSaturation,
+                customFrameValue = uiState.settings.customFrameValue,
                 darkMode = uiState.isDarkModeActive
             ) {
 
@@ -156,6 +160,10 @@ class MainActivity : ComponentActivity() {
                             onBackdropModeChange = viewModel::setBackdropMode,
                             onThemePresetChange = viewModel::setThemePreset,
                             onCustomColorChange = viewModel::setCustomColor,
+                            onSaveCustomColor = viewModel::saveCustomColor,
+                            onDeleteSavedCustomColor = viewModel::deleteSavedCustomColor,
+                            onFramePresetChange = viewModel::setFramePreset,
+                            onCustomFrameColorChange = viewModel::setCustomFrameColor,
                             onDarkModeChange = viewModel::setDarkModeEnabled,
                             onAutoDarkModeScheduleChange = viewModel::setAutoDarkModeSchedule,
                             onCustomStatusBarChange = viewModel::setCustomStatusBarEnabled,

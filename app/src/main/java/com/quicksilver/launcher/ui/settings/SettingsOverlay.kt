@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -69,9 +73,11 @@ import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.BuildConfig
 import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.BackdropMode
+import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
+import com.quicksilver.launcher.model.SavedCustomColor
 import com.quicksilver.launcher.model.ThemePreset
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
@@ -85,6 +91,7 @@ private enum class ConfigTab(val label: String) {
     SYSTEM("SYSTEM")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsOverlay(
     settings: LauncherSettings,
@@ -94,6 +101,10 @@ fun SettingsOverlay(
     onBackdropModeChange: (BackdropMode) -> Unit,
     onThemePresetChange: (ThemePreset) -> Unit,
     onCustomColorChange: (Float, Float, Float) -> Unit,
+    onSaveCustomColor: (String, Float, Float, Float) -> Unit,
+    onDeleteSavedCustomColor: (String) -> Unit,
+    onFramePresetChange: (FramePreset) -> Unit,
+    onCustomFrameColorChange: (Float, Float, Float) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onAutoDarkModeScheduleChange: (Boolean) -> Unit,
     onCustomStatusBarChange: (Boolean) -> Unit,
@@ -237,34 +248,40 @@ fun SettingsOverlay(
                             ConfigTab.APPEARANCE -> {
                                 // Theme & Palette Card
                                 SettingsSectionCard(title = "THEME & COLOR") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        ThemePreset.entries.forEach { preset ->
-                                            val dotColor = when (preset) {
-                                                ThemePreset.COBALT -> Color(0xFF4B64DE)
-                                                ThemePreset.ORANGE -> Color(0xFFE86A1E)
-                                                ThemePreset.CUSTOM -> Color.hsv(
-                                                    settings.customColorHue.coerceIn(0f, 360f),
-                                                    settings.customColorSaturation.coerceIn(0f, 1f),
-                                                    settings.customColorValue.coerceIn(0.22f, 1f)
-                                                )
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ThemePreset.entries.chunked(2).forEach { rowPresets ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                rowPresets.forEach { preset ->
+                                                    val dotColor = when (preset) {
+                                                        ThemePreset.COBALT -> Color(0xFF4B64DE)
+                                                        ThemePreset.LAMBDA -> Color(0xFFFFA000)
+                                                        ThemePreset.AMETHYST -> Color(0xFF8D5AFF)
+                                                        ThemePreset.CUSTOM -> Color.hsv(
+                                                            settings.customColorHue.coerceIn(0f, 360f),
+                                                            settings.customColorSaturation.coerceIn(0f, 1f),
+                                                            settings.customColorValue.coerceIn(0.22f, 1f)
+                                                        )
+                                                    }
+                                                    SelectablePillChip(
+                                                        text = preset.displayName,
+                                                        selected = settings.themePreset == preset,
+                                                        dotColor = dotColor,
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            onThemePresetChange(preset)
+                                                        },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
                                             }
-                                            SelectablePillChip(
-                                                text = preset.displayName,
-                                                selected = settings.themePreset == preset,
-                                                dotColor = dotColor,
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onThemePresetChange(preset)
-                                                },
-                                                modifier = Modifier.weight(1f)
-                                            )
                                         }
                                     }
 
                                     AnimatedVisibility(visible = settings.themePreset == ThemePreset.CUSTOM) {
+                                        var saveName by remember { mutableStateOf("") }
                                         Column {
                                             Spacer(modifier = Modifier.height(10.dp))
                                             SquareColorPicker(
@@ -273,6 +290,96 @@ fun SettingsOverlay(
                                                 value = settings.customColorValue,
                                                 onColorChange = onCustomColorChange
                                             )
+
+                                            Spacer(modifier = Modifier.height(10.dp))
+
+                                            // Name & Save Custom Color Row
+                                            val inputShape = RoundedCornerShape(10.dp)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(inputShape)
+                                                        .background(QuicksilverColors.CobaltPanel.copy(alpha = 0.38f), inputShape)
+                                                        .border(1.dp, QuicksilverColors.DividerCobalt, inputShape)
+                                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                                ) {
+                                                    if (saveName.isEmpty()) {
+                                                        Text(
+                                                            text = "COLOR NAME...",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = QuicksilverColors.TextMuted
+                                                        )
+                                                    }
+                                                    BasicTextField(
+                                                        value = saveName,
+                                                        onValueChange = { saveName = it.take(20) },
+                                                        singleLine = true,
+                                                        textStyle = MaterialTheme.typography.labelSmall.copy(
+                                                            color = QuicksilverColors.TextPrimary
+                                                        ),
+                                                        cursorBrush = SolidColor(QuicksilverColors.AccentFocus),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                }
+
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(inputShape)
+                                                        .background(QuicksilverColors.CobaltGlow.copy(alpha = 0.72f), inputShape)
+                                                        .border(1.dp, QuicksilverColors.ChromeHighlight, inputShape)
+                                                        .clickable {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            onSaveCustomColor(
+                                                                saveName,
+                                                                settings.customColorHue,
+                                                                settings.customColorSaturation,
+                                                                settings.customColorValue
+                                                            )
+                                                            saveName = ""
+                                                        }
+                                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "SAVE",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = QuicksilverColors.ChromeHighlight
+                                                    )
+                                                }
+                                            }
+
+                                            if (settings.savedCustomColors.isNotEmpty()) {
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                Text(
+                                                    text = "SAVED PALETTES",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = QuicksilverColors.TextMuted,
+                                                    modifier = Modifier.padding(bottom = 6.dp)
+                                                )
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    settings.savedCustomColors.forEach { saved ->
+                                                        SavedColorChip(
+                                                            saved = saved,
+                                                            onSelect = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                onCustomColorChange(saved.hue, saved.saturation, saved.value)
+                                                            },
+                                                            onDelete = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                onDeleteSavedCustomColor(saved.id)
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
 
@@ -305,6 +412,55 @@ fun SettingsOverlay(
                                         checked = settings.autoDarkModeSchedule,
                                         onToggle = { onAutoDarkModeScheduleChange(!settings.autoDarkModeSchedule) }
                                     )
+                                }
+
+                                // Frame / Bezel Color Card
+                                SettingsSectionCard(title = "FRAME COLOR") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FramePreset.entries.chunked(3).forEach { rowFrames ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                rowFrames.forEach { preset ->
+                                                    val dotColor = when (preset) {
+                                                        FramePreset.SILVER -> Color(0xFFDDE5F4)
+                                                        FramePreset.OBSIDIAN -> Color(0xFF2E3545)
+                                                        FramePreset.GOLD -> Color(0xFFF0CB69)
+                                                        FramePreset.COPPER -> Color(0xFFE89B7B)
+                                                        FramePreset.THEME -> QuicksilverColors.CobaltSpecular
+                                                        FramePreset.CUSTOM -> Color.hsv(
+                                                            settings.customFrameHue.coerceIn(0f, 360f),
+                                                            settings.customFrameSaturation.coerceIn(0f, 1f),
+                                                            settings.customFrameValue.coerceIn(0.15f, 1f)
+                                                        )
+                                                    }
+                                                    SelectablePillChip(
+                                                        text = preset.displayName,
+                                                        selected = settings.framePreset == preset,
+                                                        dotColor = dotColor,
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            onFramePresetChange(preset)
+                                                        },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    AnimatedVisibility(visible = settings.framePreset == FramePreset.CUSTOM) {
+                                        Column {
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            SquareColorPicker(
+                                                hue = settings.customFrameHue,
+                                                saturation = settings.customFrameSaturation,
+                                                value = settings.customFrameValue,
+                                                onColorChange = onCustomFrameColorChange
+                                            )
+                                        }
+                                    }
                                 }
 
                                 // Backdrop Card
@@ -929,6 +1085,48 @@ private fun SquareColorPicker(
                 color = QuicksilverColors.CobaltIce,
                 modifier = Modifier.width(56.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun SavedColorChip(
+    saved: SavedCustomColor,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val chipShape = RoundedCornerShape(10.dp)
+    val swatchColor = Color.hsv(saved.hue, saved.saturation, saved.value)
+    Row(
+        modifier = Modifier
+            .clip(chipShape)
+            .background(QuicksilverColors.CobaltPanel.copy(alpha = 0.45f), chipShape)
+            .border(1.dp, QuicksilverColors.DividerCobalt, chipShape)
+            .clickable(onClick = onSelect)
+            .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(swatchColor)
+                .border(0.8.dp, QuicksilverColors.ChromeHighlight, CircleShape)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = saved.name.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = QuicksilverColors.TextPrimary
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .clickable(onClick = onDelete),
+            contentAlignment = Alignment.Center
+        ) {
+            CloseGlyphIcon(size = 8.dp, tint = QuicksilverColors.TextMuted)
         }
     }
 }

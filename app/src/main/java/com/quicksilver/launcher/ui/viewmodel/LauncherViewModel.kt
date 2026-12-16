@@ -8,6 +8,7 @@ import com.quicksilver.launcher.data.FuzzyMatcher
 import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.DarkModeSchedule
+import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
 import com.quicksilver.launcher.model.MediaState
@@ -260,6 +261,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setCustomColor(hue: Float, saturation: Float, value: Float) {
         viewModelScope.launch { settingsRepository.setCustomColor(hue, saturation, value) }
+    }
+
+    fun saveCustomColor(name: String, hue: Float, saturation: Float, value: Float) {
+        viewModelScope.launch { settingsRepository.saveCustomColor(name, hue, saturation, value) }
+    }
+
+    fun deleteSavedCustomColor(id: String) {
+        viewModelScope.launch { settingsRepository.deleteSavedCustomColor(id) }
+    }
+
+    fun setFramePreset(preset: FramePreset) {
+        viewModelScope.launch { settingsRepository.setFramePreset(preset) }
+    }
+
+    fun setCustomFrameColor(hue: Float, saturation: Float, value: Float) {
+        viewModelScope.launch { settingsRepository.setCustomFrameColor(hue, saturation, value) }
     }
 
     fun setDarkModeEnabled(enabled: Boolean) {

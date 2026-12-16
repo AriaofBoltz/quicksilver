@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.ThemePreset
 
 /**
@@ -64,24 +66,18 @@ object QuicksilverColors {
         customHue: Float,
         customSaturation: Float = 0.72f,
         customValue: Float = 0.86f,
+        framePreset: FramePreset = FramePreset.SILVER,
+        customFrameHue: Float = 220f,
+        customFrameSaturation: Float = 0.14f,
+        customFrameValue: Float = 0.92f,
         darkMode: Boolean = false
     ) {
         if (darkMode) {
-            ChromeHighlight = Color(0xFFC7D2E8)
-            ChromeBright = Color(0xFF94A1BD)
-            ChromeMid = Color(0xFF606D8A)
-            ChromeShadow = Color(0xFF343E57)
             SteelCanvasTop = Color(0xFF1A1E29)
             SteelCanvasBottom = Color(0xFF0C0F17)
-            TextOnChrome = Color(0xFF0B1024)
         } else {
-            ChromeHighlight = Color(0xFFF7FAFF)
-            ChromeBright = Color(0xFFDDE5F4)
-            ChromeMid = Color(0xFFA6B4CD)
-            ChromeShadow = Color(0xFF5D6A87)
             SteelCanvasTop = Color(0xFF474E5E)
             SteelCanvasBottom = Color(0xFF2A2F3B)
-            TextOnChrome = Color(0xFF1B2447)
         }
 
         when (preset) {
@@ -112,31 +108,58 @@ object QuicksilverColors {
                     DividerCobalt = Color(0x448AA8FF)
                 }
             }
-            ThemePreset.ORANGE -> {
+            ThemePreset.LAMBDA -> {
                 if (darkMode) {
-                    CobaltDeep = Color(0xFF140702)
-                    CobaltPanel = Color(0xFF361504)
-                    CobaltMid = Color(0xFF5C2408)
-                    CobaltGlow = Color(0xFFA84712)
-                    CobaltSpecular = Color(0xFFE07D38)
-                    CobaltIce = Color(0xFFF5C39B)
-                    WallpaperScrim = Color(0xB8120602)
-                    TextSecondary = Color(0xFFE0B18B)
-                    TextMuted = Color(0xFFA16F4B)
-                    ActiveRowHighlight = Color(0xFF7D330C)
-                    DividerCobalt = Color(0x44E07D38)
+                    CobaltDeep = Color(0xFF170E00)
+                    CobaltPanel = Color(0xFF3D2600)
+                    CobaltMid = Color(0xFF694100)
+                    CobaltGlow = Color(0xFFBF7800)
+                    CobaltSpecular = Color(0xFFFFB838)
+                    CobaltIce = Color(0xFFFFE5B8)
+                    WallpaperScrim = Color(0xB8140C00)
+                    TextSecondary = Color(0xFFF0CB8B)
+                    TextMuted = Color(0xFFB38B4D)
+                    ActiveRowHighlight = Color(0xFF8F5900)
+                    DividerCobalt = Color(0x44FFB838)
                 } else {
-                    CobaltDeep = Color(0xFF471A05)
-                    CobaltPanel = Color(0xFF8F3609)
-                    CobaltMid = Color(0xFFB8490E)
-                    CobaltGlow = Color(0xFFE86A1E)
-                    CobaltSpecular = Color(0xFFFFA55C)
-                    CobaltIce = Color(0xFFFFDEC2)
-                    WallpaperScrim = Color(0x55240D03)
-                    TextSecondary = Color(0xFFF2C8A4)
-                    TextMuted = Color(0xFFC48B62)
-                    ActiveRowHighlight = Color(0xFFD45B17)
-                    DividerCobalt = Color(0x44FFA55C)
+                    CobaltDeep = Color(0xFF472C00)
+                    CobaltPanel = Color(0xFF8C5800)
+                    CobaltMid = Color(0xFFC47B00)
+                    CobaltGlow = Color(0xFFFFA000)
+                    CobaltSpecular = Color(0xFFFFC45C)
+                    CobaltIce = Color(0xFFFFECC9)
+                    WallpaperScrim = Color(0x55241600)
+                    TextSecondary = Color(0xFFFFDDA1)
+                    TextMuted = Color(0xFFD4A359)
+                    ActiveRowHighlight = Color(0xFFE08D00)
+                    DividerCobalt = Color(0x44FFC45C)
+                }
+            }
+            ThemePreset.AMETHYST -> {
+                if (darkMode) {
+                    CobaltDeep = Color(0xFF0E081F)
+                    CobaltPanel = Color(0xFF23154D)
+                    CobaltMid = Color(0xFF3C2582)
+                    CobaltGlow = Color(0xFF6B42C7)
+                    CobaltSpecular = Color(0xFFA782FF)
+                    CobaltIce = Color(0xFFE0D1FF)
+                    WallpaperScrim = Color(0xB80A0517)
+                    TextSecondary = Color(0xFFC7B3F7)
+                    TextMuted = Color(0xFF8970C4)
+                    ActiveRowHighlight = Color(0xFF52329E)
+                    DividerCobalt = Color(0x44A782FF)
+                } else {
+                    CobaltDeep = Color(0xFF24144D)
+                    CobaltPanel = Color(0xFF462791)
+                    CobaltMid = Color(0xFF673CC4)
+                    CobaltGlow = Color(0xFF8D5AFF)
+                    CobaltSpecular = Color(0xFFB796FF)
+                    CobaltIce = Color(0xFFE8DBFF)
+                    WallpaperScrim = Color(0x55140A2E)
+                    TextSecondary = Color(0xFFD6C2FF)
+                    TextMuted = Color(0xFF9F84DB)
+                    ActiveRowHighlight = Color(0xFF7A4BE8)
+                    DividerCobalt = Color(0x44B796FF)
                 }
             }
             ThemePreset.CUSTOM -> {
@@ -171,6 +194,92 @@ object QuicksilverColors {
                     DividerCobalt = spec.copy(alpha = 0.27f)
                 }
             }
+        }
+
+        applyFrameColor(
+            framePreset = framePreset,
+            customHue = customFrameHue,
+            customSaturation = customFrameSaturation,
+            customValue = customFrameValue,
+            darkMode = darkMode
+        )
+    }
+
+    private fun applyFrameColor(
+        framePreset: FramePreset,
+        customHue: Float,
+        customSaturation: Float,
+        customValue: Float,
+        darkMode: Boolean
+    ) {
+        when (framePreset) {
+            FramePreset.SILVER -> {
+                if (darkMode) {
+                    ChromeHighlight = Color(0xFFC7D2E8)
+                    ChromeBright = Color(0xFF94A1BD)
+                    ChromeMid = Color(0xFF606D8A)
+                    ChromeShadow = Color(0xFF343E57)
+                } else {
+                    ChromeHighlight = Color(0xFFF7FAFF)
+                    ChromeBright = Color(0xFFDDE5F4)
+                    ChromeMid = Color(0xFFA6B4CD)
+                    ChromeShadow = Color(0xFF5D6A87)
+                }
+            }
+            FramePreset.OBSIDIAN -> {
+                ChromeHighlight = Color(0xFF4A5368)
+                ChromeBright = Color(0xFF2E3545)
+                ChromeMid = Color(0xFF1C212E)
+                ChromeShadow = Color(0xFF0D1017)
+            }
+            FramePreset.GOLD -> {
+                if (darkMode) {
+                    ChromeHighlight = Color(0xFFEBD089)
+                    ChromeBright = Color(0xFFC49E45)
+                    ChromeMid = Color(0xFF8C6B1F)
+                    ChromeShadow = Color(0xFF4D3809)
+                } else {
+                    ChromeHighlight = Color(0xFFFFF4CC)
+                    ChromeBright = Color(0xFFF0CB69)
+                    ChromeMid = Color(0xFFC2972F)
+                    ChromeShadow = Color(0xFF785A12)
+                }
+            }
+            FramePreset.COPPER -> {
+                if (darkMode) {
+                    ChromeHighlight = Color(0xFFE0A389)
+                    ChromeBright = Color(0xFFB56E50)
+                    ChromeMid = Color(0xFF7D422A)
+                    ChromeShadow = Color(0xFF421F11)
+                } else {
+                    ChromeHighlight = Color(0xFFFFE5DA)
+                    ChromeBright = Color(0xFFE89B7B)
+                    ChromeMid = Color(0xFFB86746)
+                    ChromeShadow = Color(0xFF6E351F)
+                }
+            }
+            FramePreset.THEME -> {
+                ChromeHighlight = CobaltIce
+                ChromeBright = CobaltSpecular
+                ChromeMid = CobaltMid
+                ChromeShadow = CobaltDeep
+            }
+            FramePreset.CUSTOM -> {
+                val h = customHue.coerceIn(0f, 360f)
+                val s = customSaturation.coerceIn(0f, 1f)
+                val v = customValue.coerceIn(0.15f, 1f)
+                ChromeHighlight = Color.hsv(h, (s * 0.45f).coerceIn(0f, 1f), (v * 1.14f).coerceIn(0.22f, 1f))
+                ChromeBright = Color.hsv(h, s, v)
+                ChromeMid = Color.hsv(h, (s * 1.05f).coerceIn(0f, 1f), (v * 0.72f).coerceIn(0.12f, 0.85f))
+                ChromeShadow = Color.hsv(h, (s * 1.10f).coerceIn(0f, 1f), (v * 0.42f).coerceIn(0.06f, 0.60f))
+            }
+        }
+
+        // Ensure crisp header text contrast on both bright metallic and dark obsidian frames
+        TextOnChrome = if (ChromeBright.luminance() < 0.32f) {
+            Color(0xFFF2F6FF)
+        } else {
+            Color(0xFF141B38)
         }
     }
 }

@@ -73,6 +73,7 @@ import com.quicksilver.launcher.ui.components.WifiGlyphIcon
 import com.quicksilver.launcher.ui.components.drawCoreCaustics
 import com.quicksilver.launcher.ui.components.rememberCausticsHandle
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
+import java.util.Calendar
 import kotlin.math.roundToInt
 
 /**
@@ -202,8 +203,10 @@ fun QuickAccessShade(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                    val motto = if (hour >= 18 || hour < 6) "CARPE NOCTEM" else "CARPE DIEM"
                     Text(
-                        text = "QUICK ACCESS // SYS",
+                        text = "QUICK ACCESS // $motto",
                         style = MaterialTheme.typography.titleSmall,
                         color = QuicksilverColors.TextOnChrome
                     )

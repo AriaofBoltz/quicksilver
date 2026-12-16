@@ -3,6 +3,7 @@ package com.quicksilver.launcher.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.ThemePreset
 
 @Composable
@@ -11,6 +12,10 @@ fun QuicksilverTheme(
     customColorHue: Float = 228f,
     customColorSaturation: Float = 0.72f,
     customColorValue: Float = 0.86f,
+    framePreset: FramePreset = FramePreset.SILVER,
+    customFrameHue: Float = 220f,
+    customFrameSaturation: Float = 0.14f,
+    customFrameValue: Float = 0.92f,
     darkMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -19,6 +24,10 @@ fun QuicksilverTheme(
         customHue = customColorHue,
         customSaturation = customColorSaturation,
         customValue = customColorValue,
+        framePreset = framePreset,
+        customFrameHue = customFrameHue,
+        customFrameSaturation = customFrameSaturation,
+        customFrameValue = customFrameValue,
         darkMode = darkMode
     )
 
