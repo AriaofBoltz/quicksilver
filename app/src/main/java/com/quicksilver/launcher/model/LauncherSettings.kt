@@ -57,8 +57,11 @@ data class LauncherSettings(
     val customNotificationsEnabled: Boolean = true,
     val iconColorMode: IconColorMode = IconColorMode.SILVER,
     val showDrawerIcons: Boolean = false,
+    val fuzzySearchEnabled: Boolean = true,
+    val openSearchOnDrawer: Boolean = false,
     val autoLaunchSingleMatch: Boolean = true,
     val radialSlotCount: Int = 6,
+    val wheelSmearEnabled: Boolean = false,
     val hiddenAppKeys: Set<String> = emptySet(),
     /**
      * Component keys ("package/activity") assigned to each slot around the Radial Chrome Hub.

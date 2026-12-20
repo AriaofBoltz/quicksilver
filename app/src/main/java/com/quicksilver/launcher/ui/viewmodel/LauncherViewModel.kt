@@ -127,7 +127,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         val visibleApps = apps.filterNot { it.componentKey in settings.hiddenAppKeys }
         val hiddenApps = apps.filter { it.componentKey in settings.hiddenAppKeys }
-        val filtered = FuzzyMatcher.filterAndRank(visibleApps, flags.searchQuery) { it.label }
+        val filtered = FuzzyMatcher.filterAndRank(
+            items = visibleApps,
+            query = flags.searchQuery,
+            fuzzy = settings.fuzzySearchEnabled
+        ) { it.label }
         val darkActive = if (settings.autoDarkModeSchedule) {
             flags.isAutoDarkWindowActive
         } else {
@@ -173,7 +177,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun openDrawer(focusSearch: Boolean = false) {
         isQuickAccessOpen.value = false
         searchQuery.value = ""
-        focusSearchOnOpen.value = focusSearch
+        focusSearchOnOpen.value = focusSearch || settingsFlow.value.openSearchOnDrawer
         isDrawerOpen.value = true
     }
 
@@ -200,7 +204,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val state = uiState.value
         if (state.settings.autoLaunchSingleMatch && query.trim().length >= 2) {
             val visible = state.allApps.filterNot { it.componentKey in state.settings.hiddenAppKeys }
-            val matches = FuzzyMatcher.filterAndRank(visible, query) { it.label }
+            val matches = FuzzyMatcher.filterAndRank(
+                items = visible,
+                query = query,
+                fuzzy = state.settings.fuzzySearchEnabled
+            ) { it.label }
             if (matches.size == 1) {
                 launchApp(matches.first())
             }
@@ -318,12 +326,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.setShowDrawerIcons(enabled) }
     }
 
+    fun setFuzzySearchEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setFuzzySearchEnabled(enabled) }
+    }
+
+    fun setOpenSearchOnDrawer(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setOpenSearchOnDrawer(enabled) }
+    }
+
     fun setAutoLaunchSingleMatch(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoLaunchSingleMatch(enabled) }
     }
 
     fun setRadialSlotCount(count: Int) {
         viewModelScope.launch { settingsRepository.setRadialSlotCount(count) }
+    }
+
+    fun setWheelSmearEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setWheelSmearEnabled(enabled) }
     }
 
     // Inline Media HUD Controls

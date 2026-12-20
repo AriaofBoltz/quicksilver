@@ -114,8 +114,11 @@ fun SettingsOverlay(
     onCustomNotificationsChange: (Boolean) -> Unit,
     onIconColorModeChange: (IconColorMode) -> Unit,
     onShowDrawerIconsChange: (Boolean) -> Unit,
+    onFuzzySearchChange: (Boolean) -> Unit,
+    onOpenSearchOnDrawerChange: (Boolean) -> Unit,
     onAutoLaunchChange: (Boolean) -> Unit,
     onRadialSlotCountChange: (Int) -> Unit,
+    onWheelSmearChange: (Boolean) -> Unit,
     onRestoreApp: (String) -> Unit,
     onRestoreAllHiddenApps: () -> Unit,
     onDismiss: () -> Unit,
@@ -549,6 +552,33 @@ fun SettingsOverlay(
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Wheel smear effect",
+                                        subtitle = "Tapered motion trail when flicking around the hub",
+                                        checked = settings.wheelSmearEnabled,
+                                        onToggle = { onWheelSmearChange(!settings.wheelSmearEnabled) }
+                                    )
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Fuzzy search",
+                                        subtitle = "Match acronyms and loose letter sequences",
+                                        checked = settings.fuzzySearchEnabled,
+                                        onToggle = { onFuzzySearchChange(!settings.fuzzySearchEnabled) }
+                                    )
+
+                                    CardItemDivider()
+
+                                    SettingSwitchRow(
+                                        title = "Auto-open search",
+                                        subtitle = "Focus search bar when opening all apps",
+                                        checked = settings.openSearchOnDrawer,
+                                        onToggle = { onOpenSearchOnDrawerChange(!settings.openSearchOnDrawer) }
+                                    )
 
                                     CardItemDivider()
 

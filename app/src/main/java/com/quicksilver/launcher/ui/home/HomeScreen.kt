@@ -3,6 +3,7 @@ package com.quicksilver.launcher.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -186,6 +187,7 @@ fun HomeScreen(
             RadialChromeHub(
                 radialApps = uiState.radialApps,
                 iconColorMode = uiState.settings.iconColorMode,
+                wheelSmearEnabled = uiState.settings.wheelSmearEnabled,
                 onLaunchApp = onLaunchApp,
                 onEditSlot = onEditSlot,
                 onCenterCoreTap = { onOpenDrawer(true) }
@@ -267,16 +269,13 @@ fun HomeScreen(
         AnimatedVisibility(
             visible = uiState.isDrawerOpen,
             enter = slideInVertically(
-                initialOffsetY = { it / 2 },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(),
+                initialOffsetY = { it / 8 },
+                animationSpec = tween(durationMillis = 90)
+            ) + fadeIn(animationSpec = tween(durationMillis = 75)),
             exit = slideOutVertically(
-                targetOffsetY = { it / 2 },
-                animationSpec = spring(stiffness = Spring.StiffnessMedium)
-            ) + fadeOut()
+                targetOffsetY = { it / 6 },
+                animationSpec = tween(durationMillis = 90)
+            ) + fadeOut(animationSpec = tween(durationMillis = 75))
         ) {
             PlaylistAppDrawer(
                 apps = uiState.filteredApps,

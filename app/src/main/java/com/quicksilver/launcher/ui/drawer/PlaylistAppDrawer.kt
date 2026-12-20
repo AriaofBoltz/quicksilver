@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ fun PlaylistAppDrawer(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
 
     var scrubbingLetter by remember { mutableStateOf<Char?>(null) }
@@ -106,6 +108,7 @@ fun PlaylistAppDrawer(
         if (focusSearchOnOpen) {
             try {
                 focusRequester.requestFocus()
+                keyboardController?.show()
             } catch (_: Throwable) {
             }
         }

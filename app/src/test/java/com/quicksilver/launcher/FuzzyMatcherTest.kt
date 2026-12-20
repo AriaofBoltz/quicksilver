@@ -43,4 +43,12 @@ class FuzzyMatcherTest {
         val apps = listOf("Calendar", "Camera", "Clock")
         assertEquals(apps, FuzzyMatcher.filterAndRank(apps, "   ") { it })
     }
+
+    @Test
+    fun disablingFuzzyRestrictsToPrefixAndSubstring() {
+        val apps = listOf("YouTube", "Your Phone", "Notes")
+        assertEquals(emptyList<String>(), FuzzyMatcher.filterAndRank(apps, "yt", fuzzy = false) { it })
+        assertEquals(listOf("YouTube", "Your Phone"), FuzzyMatcher.filterAndRank(apps, "you", fuzzy = false) { it })
+        assertEquals(listOf("YouTube"), FuzzyMatcher.filterAndRank(apps, "tube", fuzzy = false) { it })
+    }
 }

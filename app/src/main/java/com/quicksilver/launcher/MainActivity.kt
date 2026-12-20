@@ -171,8 +171,11 @@ class MainActivity : ComponentActivity() {
                             onCustomNotificationsChange = viewModel::setCustomNotificationsEnabled,
                             onIconColorModeChange = viewModel::setIconColorMode,
                             onShowDrawerIconsChange = viewModel::setShowDrawerIcons,
+                            onFuzzySearchChange = viewModel::setFuzzySearchEnabled,
+                            onOpenSearchOnDrawerChange = viewModel::setOpenSearchOnDrawer,
                             onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
                             onRadialSlotCountChange = viewModel::setRadialSlotCount,
+                            onWheelSmearChange = viewModel::setWheelSmearEnabled,
                             onRestoreApp = viewModel::restoreApp,
                             onRestoreAllHiddenApps = viewModel::restoreAllHiddenApps,
                             onDismiss = viewModel::closeSettings

@@ -14,7 +14,7 @@ object FuzzyMatcher {
      * Returns a positive score if [query] matches [target], or null if it does not match.
      * Higher scores indicate stronger matches.
      */
-    fun score(query: String, target: String): Int? {
+    fun score(query: String, target: String, fuzzy: Boolean = true): Int? {
         val q = query.trim().lowercase()
         if (q.isEmpty()) return 0
         val t = target.lowercase()
@@ -35,6 +35,8 @@ object FuzzyMatcher {
             val boundaryBonus = if (isWordBoundary) 1_200 else 0
             return 2_500 + boundaryBonus - subIndex * 10
         }
+
+        if (!fuzzy) return null
 
         // Subsequence match with word-boundary & consecutive-run bonuses
         var qi = 0
@@ -66,12 +68,13 @@ object FuzzyMatcher {
     fun <T> filterAndRank(
         items: List<T>,
         query: String,
+        fuzzy: Boolean = true,
         labelSelector: (T) -> String
     ): List<T> {
         if (query.isBlank()) return items
         return items
             .mapNotNull { item ->
-                val s = score(query, labelSelector(item))
+                val s = score(query, labelSelector(item), fuzzy = fuzzy)
                 if (s != null) Pair(item, s) else null
             }
             .sortedWith(

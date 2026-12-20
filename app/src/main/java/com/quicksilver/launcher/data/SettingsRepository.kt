@@ -47,8 +47,11 @@ class SettingsRepository(private val context: Context) {
         val ICON_COLOR_MODE = stringPreferencesKey("icon_color_mode")
         val MONOCHROME_ICONS = booleanPreferencesKey("monochrome_icons")
         val SHOW_DRAWER_ICONS = booleanPreferencesKey("show_drawer_icons")
+        val FUZZY_SEARCH_ENABLED = booleanPreferencesKey("fuzzy_search_enabled")
+        val OPEN_SEARCH_ON_DRAWER = booleanPreferencesKey("open_search_on_drawer")
         val AUTO_LAUNCH_SINGLE = booleanPreferencesKey("auto_launch_single_match")
         val RADIAL_SLOT_COUNT = intPreferencesKey("radial_slot_count")
+        val WHEEL_SMEAR_ENABLED = booleanPreferencesKey("wheel_smear_enabled")
         val HIDDEN_APP_KEYS = stringSetPreferencesKey("hidden_app_keys")
         fun radialSlot(index: Int) = stringPreferencesKey("radial_slot_$index")
     }
@@ -106,8 +109,11 @@ class SettingsRepository(private val context: Context) {
             customNotificationsEnabled = prefs[Keys.CUSTOM_NOTIFICATIONS] ?: true,
             iconColorMode = iconMode,
             showDrawerIcons = prefs[Keys.SHOW_DRAWER_ICONS] ?: false,
+            fuzzySearchEnabled = prefs[Keys.FUZZY_SEARCH_ENABLED] ?: true,
+            openSearchOnDrawer = prefs[Keys.OPEN_SEARCH_ON_DRAWER] ?: false,
             autoLaunchSingleMatch = prefs[Keys.AUTO_LAUNCH_SINGLE] ?: true,
             radialSlotCount = (prefs[Keys.RADIAL_SLOT_COUNT] ?: 6).coerceIn(6, 8),
+            wheelSmearEnabled = prefs[Keys.WHEEL_SMEAR_ENABLED] ?: false,
             hiddenAppKeys = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet(),
             radialSlots = slots
         )
@@ -169,6 +175,14 @@ class SettingsRepository(private val context: Context) {
         context.quicksilverDataStore.edit { it[Keys.SHOW_DRAWER_ICONS] = enabled }
     }
 
+    suspend fun setFuzzySearchEnabled(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.FUZZY_SEARCH_ENABLED] = enabled }
+    }
+
+    suspend fun setOpenSearchOnDrawer(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.OPEN_SEARCH_ON_DRAWER] = enabled }
+    }
+
     suspend fun setAutoLaunchSingleMatch(enabled: Boolean) {
         context.quicksilverDataStore.edit { it[Keys.AUTO_LAUNCH_SINGLE] = enabled }
     }
@@ -176,6 +190,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setRadialSlotCount(count: Int) {
         val normalized = if (count >= 8) 8 else 6
         context.quicksilverDataStore.edit { it[Keys.RADIAL_SLOT_COUNT] = normalized }
+    }
+
+    suspend fun setWheelSmearEnabled(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.WHEEL_SMEAR_ENABLED] = enabled }
     }
 
     suspend fun setRadialSlot(index: Int, componentKey: String?) {

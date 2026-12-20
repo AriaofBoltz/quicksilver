@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -64,6 +66,7 @@ import kotlin.math.sin
 fun RadialChromeHub(
     radialApps: List<AppInfo?>,
     iconColorMode: IconColorMode,
+    wheelSmearEnabled: Boolean = false,
     onLaunchApp: (AppInfo) -> Unit,
     onEditSlot: (Int) -> Unit,
     onCenterCoreTap: () -> Unit,
@@ -84,10 +87,33 @@ fun RadialChromeHub(
     var flickTargetSlot by remember { mutableIntStateOf(-1) }
     var isFlicking by remember { mutableStateOf(false) }
     var lastTargetAngleRad by remember { mutableFloatStateOf((-PI / 2.0).toFloat()) }
+    var unwrappedTargetDeg by remember { mutableFloatStateOf(-90f) }
 
     if (flickTargetSlot in 0 until slotCount) {
-        lastTargetAngleRad = ((-PI / 2.0) + (2.0 * PI * flickTargetSlot / slotCount)).toFloat()
+        val rawDeg = -90f + flickTargetSlot * (360f / slotCount)
+        lastTargetAngleRad = Math.toRadians(rawDeg.toDouble()).toFloat()
+        // Unwrap to shortest angular path so the smear never spins backward across North
+        var delta = (rawDeg - unwrappedTargetDeg) % 360f
+        if (delta > 180f) delta -= 360f
+        if (delta < -180f) delta += 360f
+        if (delta != 0f) {
+            unwrappedTargetDeg += delta
+        }
     }
+
+    val smearTrailDeg by animateFloatAsState(
+        targetValue = unwrappedTargetDeg,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "smearTrailDeg"
+    )
+    val smearAlpha by animateFloatAsState(
+        targetValue = if (wheelSmearEnabled && flickTargetSlot >= 0) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "smearAlpha"
+    )
 
     val causticIntensity by animateFloatAsState(
         targetValue = if (flickTargetSlot >= 0) 1f else 0f,
@@ -193,6 +219,69 @@ fun RadialChromeHub(
                         topLeft = Offset(center.x - trackR, center.y - trackR),
                         size = Size(arcDiameter, arcDiameter),
                         style = Stroke(width = 44.dp.toPx(), cap = StrokeCap.Butt)
+                    )
+                }
+
+                // Tapered Neo-Y2K motion smear trail following the thumb around the wheel
+                if (smearAlpha > 0.01f) {
+                    val arcDiameter = trackR * 2f
+                    val rawLag = smearTrailDeg - unwrappedTargetDeg
+                    val sweep = if (kotlin.math.abs(rawLag) < 12f) {
+                        if (rawLag >= 0f) 28f else -28f
+                    } else {
+                        rawLag
+                    }
+                    val steps = 6
+                    for (i in 0 until steps) {
+                        val t0 = i.toFloat() / steps
+                        val t1 = (i + 1).toFloat() / steps
+                        val segStart = unwrappedTargetDeg + sweep * t0
+                        val segSweep = sweep * (t1 - t0)
+                        val falloff = (1f - t0) * smearAlpha
+                        drawArc(
+                            color = QuicksilverColors.CobaltIce.copy(alpha = 0.42f * falloff),
+                            startAngle = segStart,
+                            sweepAngle = segSweep,
+                            useCenter = false,
+                            topLeft = Offset(center.x - trackR, center.y - trackR),
+                            size = Size(arcDiameter, arcDiameter),
+                            style = Stroke(
+                                width = (42.dp * (1f - t0 * 0.65f)).toPx(),
+                                cap = StrokeCap.Round
+                            ),
+                            blendMode = BlendMode.Screen
+                        )
+                    }
+
+                    // Directional core-to-slot motion streak
+                    val headRad = Math.toRadians(unwrappedTargetDeg.toDouble())
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                QuicksilverColors.ChromeHighlight.copy(alpha = 0.45f * smearAlpha),
+                                QuicksilverColors.CobaltSpecular.copy(alpha = 0.25f * smearAlpha),
+                                Color.Transparent
+                            ),
+                            start = Offset(
+                                center.x + (coreRadiusPx * cos(headRad)).toFloat(),
+                                center.y + (coreRadiusPx * sin(headRad)).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (trackR * cos(headRad)).toFloat(),
+                                center.y + (trackR * sin(headRad)).toFloat()
+                            )
+                        ),
+                        start = Offset(
+                            center.x + (coreRadiusPx * cos(headRad)).toFloat(),
+                            center.y + (coreRadiusPx * sin(headRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (trackR * cos(headRad)).toFloat(),
+                            center.y + (trackR * sin(headRad)).toFloat()
+                        ),
+                        strokeWidth = 14.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        blendMode = BlendMode.Screen
                     )
                 }
 
@@ -318,16 +407,10 @@ fun RadialChromeHub(
                     .scale(coreScale)
                     .size(coreDiameter)
                     .clip(CircleShape)
-                    .combinedClickable(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onCenterCoreTap()
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onCenterCoreTap()
-                        }
-                    )
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCenterCoreTap()
+                    }
                     .pointerInput(slotCount, radialApps) {
                         var dragAccum = Offset.Zero
                         val activationThreshold = coreRadiusPx * 0.72f
