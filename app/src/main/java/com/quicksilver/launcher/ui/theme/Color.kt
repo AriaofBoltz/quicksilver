@@ -25,10 +25,6 @@ object QuicksilverColors {
     val ChromeDarkEdge = Color(0xFF232C45)
 
     // Canvas backgrounds
-    var SteelCanvasTop by mutableStateOf(Color(0xFF474E5E))
-        private set
-    var SteelCanvasBottom by mutableStateOf(Color(0xFF2A2F3B))
-        private set
     val OledCanvas = Color(0xFF05070E)
 
     // Invariant Typography & Focus
@@ -72,14 +68,6 @@ object QuicksilverColors {
         customFrameValue: Float = 0.92f,
         darkMode: Boolean = false
     ) {
-        if (darkMode) {
-            SteelCanvasTop = Color(0xFF1A1E29)
-            SteelCanvasBottom = Color(0xFF0C0F17)
-        } else {
-            SteelCanvasTop = Color(0xFF474E5E)
-            SteelCanvasBottom = Color(0xFF2A2F3B)
-        }
-
         when (preset) {
             ThemePreset.COBALT -> {
                 if (darkMode) {

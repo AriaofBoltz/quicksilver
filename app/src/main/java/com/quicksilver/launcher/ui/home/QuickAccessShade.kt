@@ -46,16 +46,22 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.NotificationItem
@@ -499,54 +505,167 @@ private fun NeoScrubBar(
     onValueChange: (Float) -> Unit
 ) {
     var widthPx by remember { mutableIntStateOf(1) }
-    val pillShape = RoundedCornerShape(11.dp)
+    val clampedFraction = fraction.coerceIn(0f, 1f)
+    val animatedFraction by animateFloatAsState(
+        targetValue = clampedFraction,
+        animationSpec = tween(durationMillis = 80),
+        label = "scrubFraction"
+    )
+    val density = LocalDensity.current
+    val thumbRadiusPx = with(density) { 10.dp.toPx() }
+
+    fun fractionFromX(x: Float): Float {
+        val usableWidth = (widthPx.toFloat() - thumbRadiusPx * 2f).coerceAtLeast(1f)
+        return ((x - thumbRadiusPx) / usableWidth).coerceIn(0f, 1f)
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.width(28.dp),
-            contentAlignment = Alignment.CenterStart
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(QuicksilverColors.CobaltDeep.copy(alpha = 0.85f), CircleShape)
+                .border(1.dp, QuicksilverColors.DividerCobalt, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
             icon()
         }
 
+        Spacer(modifier = Modifier.width(10.dp))
+
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(22.dp)
-                .clip(pillShape)
-                .background(QuicksilverColors.CobaltDeep, pillShape)
-                .border(1.dp, QuicksilverColors.DividerCobalt, pillShape)
+                .height(28.dp)
                 .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
-                        onValueChange((offset.x / widthPx.toFloat()).coerceIn(0f, 1f))
+                        onValueChange(fractionFromX(offset.x))
                     }
                 }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures { change, _ ->
                         change.consume()
-                        onValueChange((change.position.x / widthPx.toFloat()).coerceIn(0f, 1f))
+                        onValueChange(fractionFromX(change.position.x))
                     }
                 }
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .height(22.dp)
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                QuicksilverColors.CobaltMid,
-                                QuicksilverColors.CobaltGlow,
-                                QuicksilverColors.CobaltSpecular
-                            )
-                        ),
-                        shape = pillShape
+            val trackDeep = QuicksilverColors.CobaltDeep
+            val trackBorder = QuicksilverColors.DividerCobalt
+            val fillMid = QuicksilverColors.CobaltMid
+            val fillGlow = QuicksilverColors.CobaltGlow
+            val fillSpec = QuicksilverColors.CobaltSpecular
+            val tickColor = QuicksilverColors.CobaltIce.copy(alpha = 0.20f)
+            val chromeBright = QuicksilverColors.ChromeBright
+            val chromeHighlight = QuicksilverColors.ChromeHighlight
+            val chromeMid = QuicksilverColors.ChromeMid
+            val chromeShadow = QuicksilverColors.ChromeShadow
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val trackHeight = 8.dp.toPx()
+                val trackTop = (size.height - trackHeight) / 2f
+                val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+                val usableWidth = (size.width - thumbRadiusPx * 2f).coerceAtLeast(1f)
+                val thumbCenterX = thumbRadiusPx + usableWidth * animatedFraction
+                val centerY = size.height / 2f
+
+                // Recessed groove
+                drawRoundRect(
+                    color = trackDeep,
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = corner
+                )
+
+                val groovePath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = trackTop,
+                            right = size.width,
+                            bottom = trackTop + trackHeight,
+                            cornerRadius = corner
+                        )
                     )
-            )
+                }
+
+                clipPath(groovePath) {
+                    // Subtle hardware ticks at 25%, 50%, 75%
+                    for (step in 1..3) {
+                        val tickX = thumbRadiusPx + usableWidth * (step * 0.25f)
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(tickX, trackTop + 1.dp.toPx()),
+                            end = Offset(tickX, trackTop + trackHeight - 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+
+                    // Active fill clipped cleanly to the groove
+                    if (thumbCenterX > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(fillMid, fillGlow, fillSpec),
+                                startX = 0f,
+                                endX = thumbCenterX.coerceAtLeast(1f)
+                            ),
+                            topLeft = Offset(0f, trackTop),
+                            size = Size(thumbCenterX, trackHeight)
+                        )
+                        // Top glossy specular highlight
+                        drawRect(
+                            color = Color.White.copy(alpha = 0.26f),
+                            topLeft = Offset(0f, trackTop),
+                            size = Size(thumbCenterX, trackHeight * 0.34f)
+                        )
+                    }
+                }
+
+                // Groove rim
+                drawRoundRect(
+                    color = trackBorder,
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = corner,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+
+                // Glossy brushed-chrome thumb shadow
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.42f),
+                    radius = thumbRadiusPx + 1.dp.toPx(),
+                    center = Offset(thumbCenterX, centerY + 1.dp.toPx())
+                )
+
+                // Glossy brushed-chrome thumb body
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(chromeBright, chromeHighlight, chromeMid, chromeShadow),
+                        startY = centerY - thumbRadiusPx,
+                        endY = centerY + thumbRadiusPx
+                    ),
+                    radius = thumbRadiusPx,
+                    center = Offset(thumbCenterX, centerY)
+                )
+
+                // Crisp chrome rim
+                drawCircle(
+                    color = chromeHighlight,
+                    radius = thumbRadiusPx,
+                    center = Offset(thumbCenterX, centerY),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+
+                // Center indicator dot
+                drawCircle(
+                    color = if (animatedFraction > 0.01f) fillSpec else chromeShadow,
+                    radius = 3.dp.toPx(),
+                    center = Offset(thumbCenterX, centerY)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -555,7 +674,8 @@ private fun NeoScrubBar(
             text = badgeText,
             style = MaterialTheme.typography.labelSmall,
             color = if (highlightBadge) QuicksilverColors.AccentFocus else QuicksilverColors.TextSecondary,
-            modifier = Modifier.width(40.dp)
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(38.dp)
         )
     }
 }

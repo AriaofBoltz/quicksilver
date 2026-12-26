@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quicksilver.launcher.BuildConfig
 import com.quicksilver.launcher.model.AppInfo
-import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
@@ -100,7 +99,6 @@ fun SettingsOverlay(
     hiddenApps: List<AppInfo>,
     isDarkModeActive: Boolean,
     mediaState: MediaState,
-    onBackdropModeChange: (BackdropMode) -> Unit,
     onThemePresetChange: (ThemePreset) -> Unit,
     onCustomColorChange: (Float, Float, Float) -> Unit,
     onSaveCustomColor: (String, Float, Float, Float) -> Unit,
@@ -464,29 +462,6 @@ fun SettingsOverlay(
                                                 saturation = settings.customFrameSaturation,
                                                 value = settings.customFrameValue,
                                                 onColorChange = onCustomFrameColorChange
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Backdrop Card
-                                SettingsSectionCard(title = "BACKDROP SURFACE") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        BackdropMode.entries.forEach { mode ->
-                                            SelectablePillChip(
-                                                text = when (mode) {
-                                                    BackdropMode.WALLPAPER_SCRIM -> "Wallpaper"
-                                                    BackdropMode.STEEL_Y2K -> "Steel Y2K"
-                                                },
-                                                selected = settings.backdropMode == mode,
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onBackdropModeChange(mode)
-                                                },
-                                                modifier = Modifier.weight(1f)
                                             )
                                         }
                                     }
@@ -915,7 +890,7 @@ private fun NeoPillSwitch(checked: Boolean) {
         label = "switchTrack"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 18.dp else 2.dp,
+        targetValue = if (checked) 21.dp else 3.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "switchThumb"
     )

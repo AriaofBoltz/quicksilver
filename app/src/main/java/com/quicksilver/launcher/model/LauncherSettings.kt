@@ -2,11 +2,6 @@ package com.quicksilver.launcher.model
 
 import androidx.compose.runtime.Immutable
 
-enum class BackdropMode(val displayName: String) {
-    WALLPAPER_SCRIM("System Wallpaper"),
-    STEEL_Y2K("Steel Y2K")
-}
-
 enum class ThemePreset(val displayName: String) {
     COBALT("COBALT"),
     LAMBDA("LAMBDA"),
@@ -40,7 +35,6 @@ data class SavedCustomColor(
 
 @Immutable
 data class LauncherSettings(
-    val backdropMode: BackdropMode = BackdropMode.WALLPAPER_SCRIM,
     val themePreset: ThemePreset = ThemePreset.COBALT,
     val customColorHue: Float = 228f,
     val customColorSaturation: Float = 0.72f,

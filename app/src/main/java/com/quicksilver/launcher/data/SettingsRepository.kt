@@ -10,7 +10,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.model.LauncherSettings
@@ -29,7 +28,6 @@ private val Context.quicksilverDataStore: DataStore<Preferences> by preferencesD
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
-        val BACKDROP_MODE = stringPreferencesKey("backdrop_mode")
         val THEME_PRESET = stringPreferencesKey("theme_preset")
         val CUSTOM_COLOR_HUE = floatPreferencesKey("custom_color_hue")
         val CUSTOM_COLOR_SATURATION = floatPreferencesKey("custom_color_saturation")
@@ -57,10 +55,6 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settings: Flow<LauncherSettings> = context.quicksilverDataStore.data.map { prefs ->
-        val backdrop = prefs[Keys.BACKDROP_MODE]?.let { name ->
-            BackdropMode.entries.firstOrNull { it.name == name }
-        } ?: BackdropMode.WALLPAPER_SCRIM
-
         val themePreset = prefs[Keys.THEME_PRESET]?.let { name ->
             when (name) {
                 "ORANGE" -> ThemePreset.LAMBDA
@@ -92,7 +86,6 @@ class SettingsRepository(private val context: Context) {
         }
 
         LauncherSettings(
-            backdropMode = backdrop,
             themePreset = themePreset,
             customColorHue = customHue,
             customColorSaturation = customSat,
@@ -117,10 +110,6 @@ class SettingsRepository(private val context: Context) {
             hiddenAppKeys = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet(),
             radialSlots = slots
         )
-    }
-
-    suspend fun setBackdropMode(mode: BackdropMode) {
-        context.quicksilverDataStore.edit { it[Keys.BACKDROP_MODE] = mode.name }
     }
 
     suspend fun setThemePreset(preset: ThemePreset) {

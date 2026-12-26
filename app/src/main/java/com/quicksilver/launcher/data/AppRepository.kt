@@ -136,6 +136,17 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    fun uninstallApp(app: AppInfo) {
+        try {
+            val intent = Intent(Intent.ACTION_DELETE).apply {
+                data = Uri.fromParts("package", app.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Throwable) {
+        }
+    }
+
     fun cleanup() {
         try {
             launcherApps.unregisterCallback(callback)

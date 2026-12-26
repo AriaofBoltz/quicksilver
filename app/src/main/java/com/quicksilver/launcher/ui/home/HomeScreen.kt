@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.model.AppInfo
-import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.NotificationItem
 import com.quicksilver.launcher.ui.drawer.PlaylistAppDrawer
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
@@ -46,7 +45,7 @@ import com.quicksilver.launcher.ui.viewmodel.LauncherUiState
 
 /**
  * Primary Quicksilver Home Screen:
- * - Adaptive Neo-Y2K backdrop (System Wallpaper + scrim or Steel Y2K)
+ * - Adaptive Neo-Y2K backdrop (System Wallpaper + dark mode scrim)
  * - Top Status & Inline Media HUD
  * - Central Radial Chrome Hub
  * - Fluid swipe-up gesture to reveal the Playlist App Drawer
@@ -57,6 +56,7 @@ fun HomeScreen(
     onLaunchApp: (AppInfo) -> Unit,
     onHideApp: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
+    onUninstallApp: (AppInfo) -> Unit,
     onEditSlot: (Int) -> Unit,
     onOpenDrawer: (Boolean) -> Unit,
     onCloseDrawer: () -> Unit,
@@ -83,20 +83,10 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backdropModifier = when (uiState.settings.backdropMode) {
-        BackdropMode.WALLPAPER_SCRIM -> if (uiState.isDarkModeActive) {
-            Modifier.background(QuicksilverColors.WallpaperScrim)
-        } else {
-            Modifier
-        }
-        BackdropMode.STEEL_Y2K -> Modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    QuicksilverColors.SteelCanvasTop,
-                    QuicksilverColors.SteelCanvasBottom
-                )
-            )
-        )
+    val backdropModifier = if (uiState.isDarkModeActive) {
+        Modifier.background(QuicksilverColors.WallpaperScrim)
+    } else {
+        Modifier
     }
 
     Box(
@@ -287,6 +277,7 @@ fun HomeScreen(
                 onLaunchApp = onLaunchApp,
                 onHideApp = onHideApp,
                 onOpenAppInfo = onOpenAppInfo,
+                onUninstallApp = onUninstallApp,
                 onClose = onCloseDrawer
             )
         }

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.quicksilver.launcher.QuicksilverApplication
 import com.quicksilver.launcher.data.FuzzyMatcher
 import com.quicksilver.launcher.model.AppInfo
-import com.quicksilver.launcher.model.BackdropMode
 import com.quicksilver.launcher.model.DarkModeSchedule
 import com.quicksilver.launcher.model.FramePreset
 import com.quicksilver.launcher.model.IconColorMode
@@ -224,6 +223,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         appRepository.openAppInfo(appInfo)
     }
 
+    fun uninstallApp(appInfo: AppInfo) {
+        appRepository.uninstallApp(appInfo)
+    }
+
     fun hideApp(appInfo: AppInfo) {
         viewModelScope.launch { settingsRepository.hideApp(appInfo.componentKey) }
     }
@@ -257,10 +260,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun closeSettings() {
         isSettingsOpen.value = false
-    }
-
-    fun setBackdropMode(mode: BackdropMode) {
-        viewModelScope.launch { settingsRepository.setBackdropMode(mode) }
     }
 
     fun setThemePreset(preset: ThemePreset) {

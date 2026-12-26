@@ -31,7 +31,7 @@
 | **Custom Status Bar & Quick Access** | Hides Android's default status bar while active and replaces it with a slim Neo-Y2K telemetry strip (clock, unread count, network, ringer/torch flags, sun battery icon). Drop-down Quick Access features **5 caustic spheres** (Torch, Wi-Fi, Mobile Data, Sound, Bluetooth) + pill-shaped Volume & Brightness scrubbers. |
 | **Custom Notification Center** | Built directly beneath Quick Access with cached app icons, relative timestamps, tap-to-open, **swipe-to-dismiss**, and `CLEAR` all. |
 | **Themes & Scheduled Dark Mode** | Switch between **Cobalt**, **Orange**, and **Custom Color** (live `0°–360°` hue picker) — all synced with the water caustics shader — plus **Dark Mode** with an optional **7:00 PM – 9:00 PM** auto-schedule. |
-| **Adaptive Backdrops & Icons** | Renders over your live Android wallpaper with an adaptive scrim or the built-in **Steel Y2K** canvas, with **Silver Chrome**, **Theme-Tinted**, or **Original** full-color app icons. |
+| **Adaptive Backdrops & Icons** | Renders over your live Android wallpaper with an adaptive dark mode scrim, with **Silver Chrome**, **Theme-Tinted**, or **Original** full-color app icons. |
 
 ---
 

@@ -1,5 +1,11 @@
 package com.quicksilver.launcher.ui.drawer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,10 +50,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +66,10 @@ import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
+import com.quicksilver.launcher.ui.components.HideGlyphIcon
+import com.quicksilver.launcher.ui.components.InfoGlyphIcon
 import com.quicksilver.launcher.ui.components.SearchGlyphIcon
+import com.quicksilver.launcher.ui.components.UninstallGlyphIcon
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
 import kotlinx.coroutines.launch
 
@@ -80,6 +92,7 @@ fun PlaylistAppDrawer(
     onLaunchApp: (AppInfo) -> Unit,
     onHideApp: (AppInfo) -> Unit,
     onOpenAppInfo: (AppInfo) -> Unit,
+    onUninstallApp: (AppInfo) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -340,123 +353,254 @@ fun PlaylistAppDrawer(
             }
         }
 
-        // Long-press App Action Dialog (Hide from list / App Info)
-        val selectedApp = actionTargetApp
-        if (selectedApp != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(QuicksilverColors.OledCanvas.copy(alpha = 0.65f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { actionTargetApp = null }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                ChamferedCobaltPanel(
+        // Overhauled Long-press App Context Menu (App Info / Hide from List / Uninstall)
+        AnimatedVisibility(
+            visible = actionTargetApp != null,
+            enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.94f, animationSpec = tween(160)),
+            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.95f, animationSpec = tween(110))
+        ) {
+            val selectedApp = actionTargetApp
+            if (selectedApp != null) {
+                val context = LocalContext.current
+                val canUninstall = selectedApp.packageName != context.packageName
+                AppActionMenu(
+                    app = selectedApp,
+                    iconColorMode = iconColorMode,
+                    canUninstall = canUninstall,
+                    onAppInfo = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenAppInfo(selectedApp)
+                        actionTargetApp = null
+                    },
+                    onHideFromList = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onHideApp(selectedApp)
+                        actionTargetApp = null
+                    },
+                    onUninstall = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onUninstallApp(selectedApp)
+                        actionTargetApp = null
+                    },
+                    onDismiss = { actionTargetApp = null }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppActionMenu(
+    app: AppInfo,
+    iconColorMode: IconColorMode,
+    canUninstall: Boolean,
+    onAppInfo: () -> Unit,
+    onHideFromList: () -> Unit,
+    onUninstall: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(QuicksilverColors.OledCanvas.copy(alpha = 0.72f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        ChamferedCobaltPanel(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
+            topStartChamfer = 14.dp,
+            topEndChamfer = 14.dp,
+            bottomEndChamfer = 14.dp,
+            bottomStartChamfer = 14.dp,
+            panelAlpha = 0.97f
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Chrome title bar
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        ),
-                    topStartChamfer = 14.dp,
-                    topEndChamfer = 14.dp,
-                    bottomEndChamfer = 14.dp,
-                    bottomStartChamfer = 14.dp,
-                    panelAlpha = 0.96f
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(30.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            QuicksilverColors.ChromeBright,
-                                            QuicksilverColors.ChromeHighlight,
-                                            QuicksilverColors.ChromeMid
-                                        )
-                                    )
+                        .height(30.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    QuicksilverColors.ChromeBright,
+                                    QuicksilverColors.ChromeHighlight,
+                                    QuicksilverColors.ChromeMid
                                 )
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "APP // ${selectedApp.label.uppercase()}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = QuicksilverColors.TextOnChrome,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clickable { actionTargetApp = null },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CloseGlyphIcon(size = 10.dp, tint = QuicksilverColors.TextOnChrome)
-                            }
-                        }
+                        )
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "APP // ${app.label.uppercase()}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = QuicksilverColors.TextOnChrome,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CloseGlyphIcon(size = 10.dp, tint = QuicksilverColors.TextOnChrome)
+                    }
+                }
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val btnShape = RoundedCornerShape(10.dp)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(btnShape)
-                                    .background(QuicksilverColors.CobaltGlow.copy(alpha = 0.65f), btnShape)
-                                    .border(1.dp, QuicksilverColors.ChromeHighlight, btnShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onHideApp(selectedApp)
-                                        actionTargetApp = null
-                                    }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "HIDE FROM LIST",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = QuicksilverColors.ChromeHighlight
-                                )
-                            }
+                // App identity header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(QuicksilverColors.CobaltDeep.copy(alpha = 0.6f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(QuicksilverColors.CobaltPanel.copy(alpha = 0.65f))
+                            .border(1.dp, QuicksilverColors.DividerCobalt, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppGlyph(
+                            drawable = app.icon,
+                            label = app.label,
+                            iconColorMode = iconColorMode,
+                            size = 28.dp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = app.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = QuicksilverColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = app.packageName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = QuicksilverColors.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(btnShape)
-                                    .background(QuicksilverColors.CobaltDeep, btnShape)
-                                    .border(1.dp, QuicksilverColors.DividerCobalt, btnShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onOpenAppInfo(selectedApp)
-                                        actionTargetApp = null
-                                    }
-                                    .padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "APP INFO",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = QuicksilverColors.CobaltIce
-                                )
-                            }
+                // Action rows
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppActionMenuItem(
+                        title = "APP INFO",
+                        subtitle = "Permissions, storage & system details",
+                        accentColor = QuicksilverColors.CobaltIce,
+                        containerColor = QuicksilverColors.CobaltDeep.copy(alpha = 0.85f),
+                        borderColor = QuicksilverColors.DividerCobalt,
+                        onClick = onAppInfo,
+                        icon = {
+                            InfoGlyphIcon(size = 18.dp, tint = QuicksilverColors.CobaltIce)
                         }
+                    )
+
+                    AppActionMenuItem(
+                        title = "HIDE FROM LIST",
+                        subtitle = "Remove from drawer (restore in Settings)",
+                        accentColor = QuicksilverColors.ChromeHighlight,
+                        containerColor = QuicksilverColors.CobaltGlow.copy(alpha = 0.45f),
+                        borderColor = QuicksilverColors.ChromeMid.copy(alpha = 0.65f),
+                        onClick = onHideFromList,
+                        icon = {
+                            HideGlyphIcon(size = 18.dp, tint = QuicksilverColors.ChromeHighlight)
+                        }
+                    )
+
+                    if (canUninstall) {
+                        val dangerTint = Color(0xFFFF7A7A)
+                        AppActionMenuItem(
+                            title = "UNINSTALL",
+                            subtitle = "Remove application from device",
+                            accentColor = dangerTint,
+                            containerColor = Color(0xFF3A131C).copy(alpha = 0.72f),
+                            borderColor = dangerTint.copy(alpha = 0.45f),
+                            onClick = onUninstall,
+                            icon = {
+                                UninstallGlyphIcon(size = 18.dp, tint = dangerTint)
+                            }
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppActionMenuItem(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    containerColor: Color,
+    borderColor: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(containerColor, shape)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(accentColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = accentColor
+            )
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                color = QuicksilverColors.TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

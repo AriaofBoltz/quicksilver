@@ -439,3 +439,127 @@ fun CellularGlyphIcon(
         }
     }
 }
+
+@Composable
+fun InfoGlyphIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    tint: Color = QuicksilverColors.CobaltIce
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val strokeW = this.size.minDimension * 0.10f
+
+        drawCircle(
+            color = tint,
+            radius = this.size.minDimension * 0.38f,
+            center = Offset(w * 0.50f, h * 0.50f),
+            style = Stroke(width = strokeW)
+        )
+        drawCircle(
+            color = tint,
+            radius = strokeW * 0.65f,
+            center = Offset(w * 0.50f, h * 0.32f)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.46f),
+            end = Offset(w * 0.50f, h * 0.70f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun HideGlyphIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    tint: Color = QuicksilverColors.CobaltIce
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val strokeW = this.size.minDimension * 0.10f
+
+        val eyePath = Path().apply {
+            moveTo(w * 0.12f, h * 0.50f)
+            quadraticTo(w * 0.50f, h * 0.18f, w * 0.88f, h * 0.50f)
+            quadraticTo(w * 0.50f, h * 0.82f, w * 0.12f, h * 0.50f)
+        }
+        drawPath(
+            path = eyePath,
+            color = tint,
+            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+        )
+        drawCircle(
+            color = tint,
+            radius = this.size.minDimension * 0.11f,
+            center = Offset(w * 0.50f, h * 0.50f)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.20f, h * 0.82f),
+            end = Offset(w * 0.80f, h * 0.18f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun UninstallGlyphIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    tint: Color = QuicksilverColors.CobaltIce
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val strokeW = this.size.minDimension * 0.10f
+
+        // Lid
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.18f, h * 0.26f),
+            end = Offset(w * 0.82f, h * 0.26f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.38f, h * 0.14f),
+            end = Offset(w * 0.62f, h * 0.14f),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+        // Can body
+        val body = Path().apply {
+            moveTo(w * 0.26f, h * 0.26f)
+            lineTo(w * 0.32f, h * 0.84f)
+            lineTo(w * 0.68f, h * 0.84f)
+            lineTo(w * 0.74f, h * 0.26f)
+        }
+        drawPath(
+            path = body,
+            color = tint,
+            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+        )
+        // Inner vertical ribs
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.43f, h * 0.42f),
+            end = Offset(w * 0.45f, h * 0.70f),
+            strokeWidth = strokeW * 0.85f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.57f, h * 0.42f),
+            end = Offset(w * 0.55f, h * 0.70f),
+            strokeWidth = strokeW * 0.85f,
+            cap = StrokeCap.Round
+        )
+    }
+}
