@@ -117,6 +117,7 @@ fun SettingsOverlay(
     onAutoLaunchChange: (Boolean) -> Unit,
     onRadialSlotCountChange: (Int) -> Unit,
     onWheelSmearChange: (Boolean) -> Unit,
+    onShowFpsOverlayChange: (Boolean) -> Unit,
     onRestoreApp: (String) -> Unit,
     onRestoreAllHiddenApps: () -> Unit,
     onDismiss: () -> Unit,
@@ -726,6 +727,15 @@ fun SettingsOverlay(
                                             } catch (_: Throwable) {
                                             }
                                         }
+                                    )
+                                }
+
+                                SettingsSectionCard(title = "DIAGNOSTICS") {
+                                    SettingSwitchRow(
+                                        title = "Show FPS counter",
+                                        subtitle = "Live frame rate & frame time overlay",
+                                        checked = settings.showFpsOverlay,
+                                        onToggle = { onShowFpsOverlayChange(!settings.showFpsOverlay) }
                                     )
                                 }
 

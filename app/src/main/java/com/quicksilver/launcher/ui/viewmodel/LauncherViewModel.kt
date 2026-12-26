@@ -345,6 +345,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.setWheelSmearEnabled(enabled) }
     }
 
+    fun setShowFpsOverlay(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowFpsOverlay(enabled) }
+    }
+
     // Inline Media HUD Controls
     fun toggleMediaPlayPause() = mediaBridge.togglePlayPause()
     fun skipMediaNext() = mediaBridge.skipNext()

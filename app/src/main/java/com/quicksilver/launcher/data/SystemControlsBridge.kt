@@ -28,10 +28,15 @@ import androidx.core.content.ContextCompat
 import com.quicksilver.launcher.model.NetworkKind
 import com.quicksilver.launcher.model.RingerState
 import com.quicksilver.launcher.model.SystemStatusState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -55,6 +60,13 @@ class SystemControlsBridge(private val context: Context) {
 
     private val _statusState = MutableStateFlow(SystemStatusState())
     val statusState: StateFlow<SystemStatusState> = _statusState.asStateFlow()
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var volumeJob: Job? = null
+    private var brightnessJob: Job? = null
+    private var lastAppliedVolumeStep: Int? = null
+    private var lastAppliedBrightnessValue: Int? = null
+    private var brightnessModeManualSet = false
 
     private var isStarted = false
     private var torchCameraId: String? = null
@@ -412,10 +424,15 @@ class SystemControlsBridge(private val context: Context) {
         val clamped = fraction.coerceIn(0f, 1f)
         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val target = (clamped * maxVol).roundToInt().coerceIn(0, maxVol)
-        try {
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-            _statusState.update { it.copy(mediaVolumeFraction = target.toFloat() / maxVol.toFloat()) }
-        } catch (_: Throwable) {
+        _statusState.update { it.copy(mediaVolumeFraction = clamped) }
+        if (target == lastAppliedVolumeStep) return
+        lastAppliedVolumeStep = target
+        volumeJob?.cancel()
+        volumeJob = ioScope.launch {
+            try {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -425,21 +442,30 @@ class SystemControlsBridge(private val context: Context) {
             openWriteSettingsPermission()
             return
         }
-        try {
-            Settings.System.putInt(
-                context.contentResolver,
-                Settings.System.SCREEN_BRIGHTNESS_MODE,
-                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-            )
-            Settings.System.putInt(
-                context.contentResolver,
-                Settings.System.SCREEN_BRIGHTNESS,
-                (clamped * 255f).roundToInt().coerceIn(5, 255)
-            )
-            _statusState.update {
-                it.copy(brightnessFraction = clamped, canWriteBrightness = true)
+        val target = (clamped * 255f).roundToInt().coerceIn(5, 255)
+        _statusState.update {
+            it.copy(brightnessFraction = clamped, canWriteBrightness = true)
+        }
+        if (target == lastAppliedBrightnessValue) return
+        lastAppliedBrightnessValue = target
+        brightnessJob?.cancel()
+        brightnessJob = ioScope.launch {
+            try {
+                if (!brightnessModeManualSet) {
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                    brightnessModeManualSet = true
+                }
+                Settings.System.putInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS,
+                    target
+                )
+            } catch (_: Throwable) {
             }
-        } catch (_: Throwable) {
         }
     }
 

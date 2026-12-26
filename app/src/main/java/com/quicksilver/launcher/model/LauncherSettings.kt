@@ -56,6 +56,7 @@ data class LauncherSettings(
     val autoLaunchSingleMatch: Boolean = true,
     val radialSlotCount: Int = 6,
     val wheelSmearEnabled: Boolean = false,
+    val showFpsOverlay: Boolean = false,
     val hiddenAppKeys: Set<String> = emptySet(),
     /**
      * Component keys ("package/activity") assigned to each slot around the Radial Chrome Hub.

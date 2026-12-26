@@ -50,6 +50,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_LAUNCH_SINGLE = booleanPreferencesKey("auto_launch_single_match")
         val RADIAL_SLOT_COUNT = intPreferencesKey("radial_slot_count")
         val WHEEL_SMEAR_ENABLED = booleanPreferencesKey("wheel_smear_enabled")
+        val SHOW_FPS_OVERLAY = booleanPreferencesKey("show_fps_overlay")
         val HIDDEN_APP_KEYS = stringSetPreferencesKey("hidden_app_keys")
         fun radialSlot(index: Int) = stringPreferencesKey("radial_slot_$index")
     }
@@ -107,6 +108,7 @@ class SettingsRepository(private val context: Context) {
             autoLaunchSingleMatch = prefs[Keys.AUTO_LAUNCH_SINGLE] ?: true,
             radialSlotCount = (prefs[Keys.RADIAL_SLOT_COUNT] ?: 6).coerceIn(6, 8),
             wheelSmearEnabled = prefs[Keys.WHEEL_SMEAR_ENABLED] ?: false,
+            showFpsOverlay = prefs[Keys.SHOW_FPS_OVERLAY] ?: false,
             hiddenAppKeys = prefs[Keys.HIDDEN_APP_KEYS] ?: emptySet(),
             radialSlots = slots
         )
@@ -183,6 +185,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setWheelSmearEnabled(enabled: Boolean) {
         context.quicksilverDataStore.edit { it[Keys.WHEEL_SMEAR_ENABLED] = enabled }
+    }
+
+    suspend fun setShowFpsOverlay(enabled: Boolean) {
+        context.quicksilverDataStore.edit { it[Keys.SHOW_FPS_OVERLAY] = enabled }
     }
 
     suspend fun setRadialSlot(index: Int, componentKey: String?) {

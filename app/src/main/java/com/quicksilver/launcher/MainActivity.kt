@@ -22,13 +22,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.quicksilver.launcher.ui.components.FpsOverlay
 import com.quicksilver.launcher.ui.home.HomeScreen
 import com.quicksilver.launcher.ui.settings.SettingsOverlay
 import com.quicksilver.launcher.ui.settings.SlotPickerSheet
@@ -176,9 +181,19 @@ class MainActivity : ComponentActivity() {
                             onAutoLaunchChange = viewModel::setAutoLaunchSingleMatch,
                             onRadialSlotCountChange = viewModel::setRadialSlotCount,
                             onWheelSmearChange = viewModel::setWheelSmearEnabled,
+                            onShowFpsOverlayChange = viewModel::setShowFpsOverlay,
                             onRestoreApp = viewModel::restoreApp,
                             onRestoreAllHiddenApps = viewModel::restoreAllHiddenApps,
                             onDismiss = viewModel::closeSettings
+                        )
+                    }
+
+                    if (uiState.settings.showFpsOverlay) {
+                        FpsOverlay(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .statusBarsPadding()
+                                .padding(top = 28.dp, end = 12.dp)
                         )
                     }
                 }

@@ -40,7 +40,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -505,14 +507,13 @@ private fun NeoScrubBar(
     onValueChange: (Float) -> Unit
 ) {
     var widthPx by remember { mutableIntStateOf(1) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
     val clampedFraction = fraction.coerceIn(0f, 1f)
-    val animatedFraction by animateFloatAsState(
-        targetValue = clampedFraction,
-        animationSpec = tween(durationMillis = 80),
-        label = "scrubFraction"
-    )
+    val displayFraction = dragFraction ?: clampedFraction
     val density = LocalDensity.current
     val thumbRadiusPx = with(density) { 10.dp.toPx() }
+    val groovePath = remember { Path() }
 
     fun fractionFromX(x: Float): Float {
         val usableWidth = (widthPx.toFloat() - thumbRadiusPx * 2f).coerceAtLeast(1f)
@@ -543,14 +544,27 @@ private fun NeoScrubBar(
                 .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
-                        onValueChange(fractionFromX(offset.x))
+                        val next = fractionFromX(offset.x)
+                        dragFraction = null
+                        currentOnValueChange(next)
                     }
                 }
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume()
-                        onValueChange(fractionFromX(change.position.x))
-                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            val next = fractionFromX(offset.x)
+                            dragFraction = next
+                            currentOnValueChange(next)
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val next = fractionFromX(change.position.x)
+                            dragFraction = next
+                            currentOnValueChange(next)
+                        },
+                        onDragEnd = { dragFraction = null },
+                        onDragCancel = { dragFraction = null }
+                    )
                 }
         ) {
             val trackDeep = QuicksilverColors.CobaltDeep
@@ -569,7 +583,7 @@ private fun NeoScrubBar(
                 val trackTop = (size.height - trackHeight) / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
                 val usableWidth = (size.width - thumbRadiusPx * 2f).coerceAtLeast(1f)
-                val thumbCenterX = thumbRadiusPx + usableWidth * animatedFraction
+                val thumbCenterX = thumbRadiusPx + usableWidth * displayFraction
                 val centerY = size.height / 2f
 
                 // Recessed groove
@@ -580,17 +594,16 @@ private fun NeoScrubBar(
                     cornerRadius = corner
                 )
 
-                val groovePath = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = trackTop,
-                            right = size.width,
-                            bottom = trackTop + trackHeight,
-                            cornerRadius = corner
-                        )
+                groovePath.reset()
+                groovePath.addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = trackTop,
+                        right = size.width,
+                        bottom = trackTop + trackHeight,
+                        cornerRadius = corner
                     )
-                }
+                )
 
                 clipPath(groovePath) {
                     // Subtle hardware ticks at 25%, 50%, 75%
@@ -661,7 +674,7 @@ private fun NeoScrubBar(
 
                 // Center indicator dot
                 drawCircle(
-                    color = if (animatedFraction > 0.01f) fillSpec else chromeShadow,
+                    color = if (displayFraction > 0.01f) fillSpec else chromeShadow,
                     radius = 3.dp.toPx(),
                     center = Offset(thumbCenterX, centerY)
                 )
