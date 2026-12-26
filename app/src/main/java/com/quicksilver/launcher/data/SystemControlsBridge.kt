@@ -424,9 +424,9 @@ class SystemControlsBridge(private val context: Context) {
         val clamped = fraction.coerceIn(0f, 1f)
         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val target = (clamped * maxVol).roundToInt().coerceIn(0, maxVol)
-        _statusState.update { it.copy(mediaVolumeFraction = clamped) }
         if (target == lastAppliedVolumeStep) return
         lastAppliedVolumeStep = target
+        _statusState.update { it.copy(mediaVolumeFraction = clamped) }
         volumeJob?.cancel()
         volumeJob = ioScope.launch {
             try {
@@ -443,11 +443,11 @@ class SystemControlsBridge(private val context: Context) {
             return
         }
         val target = (clamped * 255f).roundToInt().coerceIn(5, 255)
+        if (target == lastAppliedBrightnessValue) return
+        lastAppliedBrightnessValue = target
         _statusState.update {
             it.copy(brightnessFraction = clamped, canWriteBrightness = true)
         }
-        if (target == lastAppliedBrightnessValue) return
-        lastAppliedBrightnessValue = target
         brightnessJob?.cancel()
         brightnessJob = ioScope.launch {
             try {

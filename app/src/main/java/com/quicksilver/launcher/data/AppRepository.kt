@@ -9,6 +9,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import com.quicksilver.launcher.model.AppInfo
+import com.quicksilver.launcher.ui.components.AppGlyphCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -84,6 +85,7 @@ class AppRepository(private val context: Context) {
         }
 
         result.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+        AppGlyphCache.prewarm(result.map { it.icon })
         result
     }
 

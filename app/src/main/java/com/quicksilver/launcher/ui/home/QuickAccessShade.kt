@@ -245,7 +245,7 @@ fun QuickAccessShade(
                     ) {
                         QuickAccessSphereTile(
                             active = systemStatus.isTorchOn,
-                            causticTime = causticTime,
+                            causticTimeProvider = { causticTime },
                             flowAngleRad = -1.2f,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -257,7 +257,7 @@ fun QuickAccessShade(
 
                         QuickAccessSphereTile(
                             active = systemStatus.isWifiEnabled,
-                            causticTime = causticTime,
+                            causticTimeProvider = { causticTime },
                             flowAngleRad = -0.5f,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -273,7 +273,7 @@ fun QuickAccessShade(
 
                         QuickAccessSphereTile(
                             active = systemStatus.isMobileDataEnabled,
-                            causticTime = causticTime,
+                            causticTimeProvider = { causticTime },
                             flowAngleRad = 0.2f,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -289,7 +289,7 @@ fun QuickAccessShade(
 
                         QuickAccessSphereTile(
                             active = systemStatus.ringerState == RingerState.RING,
-                            causticTime = causticTime,
+                            causticTimeProvider = { causticTime },
                             flowAngleRad = 0.9f,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -306,7 +306,7 @@ fun QuickAccessShade(
 
                         QuickAccessSphereTile(
                             active = systemStatus.isBluetoothEnabled,
-                            causticTime = causticTime,
+                            causticTimeProvider = { causticTime },
                             flowAngleRad = 1.6f,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -331,7 +331,7 @@ fun QuickAccessShade(
                             )
                         },
                         fraction = systemStatus.mediaVolumeFraction,
-                        badgeText = "${(systemStatus.mediaVolumeFraction * 100).roundToInt()}%",
+                        badgeTextForFraction = { "${(it * 100).roundToInt()}%" },
                         onValueChange = onSetMediaVolume
                     )
 
@@ -348,10 +348,12 @@ fun QuickAccessShade(
                             )
                         },
                         fraction = systemStatus.brightnessFraction,
-                        badgeText = if (systemStatus.canWriteBrightness) {
-                            "${(systemStatus.brightnessFraction * 100).roundToInt()}%"
-                        } else {
-                            "GRANT"
+                        badgeTextForFraction = {
+                            if (systemStatus.canWriteBrightness) {
+                                "${(it * 100).roundToInt()}%"
+                            } else {
+                                "GRANT"
+                            }
                         },
                         highlightBadge = !systemStatus.canWriteBrightness,
                         onValueChange = onSetBrightness
@@ -405,7 +407,7 @@ fun QuickAccessShade(
 @Composable
 private fun QuickAccessSphereTile(
     active: Boolean,
-    causticTime: Float,
+    causticTimeProvider: () -> Float,
     flowAngleRad: Float,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -458,7 +460,7 @@ private fun QuickAccessSphereTile(
             // Animated liquid-cobalt water caustics when toggled ON
             drawCoreCaustics(
                 handle = handle,
-                timeSec = causticTime,
+                timeSec = if (causticIntensity > 0.005f) causticTimeProvider() else 0f,
                 intensity = causticIntensity,
                 targetAngleRad = flowAngleRad,
                 radius = innerR
@@ -502,7 +504,7 @@ private fun QuickAccessSphereTile(
 private fun NeoScrubBar(
     icon: @Composable () -> Unit,
     fraction: Float,
-    badgeText: String,
+    badgeTextForFraction: (Float) -> String,
     highlightBadge: Boolean = false,
     onValueChange: (Float) -> Unit
 ) {
@@ -684,7 +686,7 @@ private fun NeoScrubBar(
         Spacer(modifier = Modifier.width(10.dp))
 
         Text(
-            text = badgeText,
+            text = badgeTextForFraction(displayFraction),
             style = MaterialTheme.typography.labelSmall,
             color = if (highlightBadge) QuicksilverColors.AccentFocus else QuicksilverColors.TextSecondary,
             textAlign = TextAlign.End,

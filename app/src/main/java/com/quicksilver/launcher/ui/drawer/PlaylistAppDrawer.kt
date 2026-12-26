@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -137,7 +138,9 @@ fun PlaylistAppDrawer(
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         ChamferedCobaltPanel(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(),
             topStartChamfer = 16.dp,
             topEndChamfer = 16.dp,
             bottomEndChamfer = 14.dp,
@@ -216,7 +219,8 @@ fun PlaylistAppDrawer(
                             ) {
                                 itemsIndexed(
                                     items = apps,
-                                    key = { _, app -> app.componentKey }
+                                    key = { _, app -> app.componentKey },
+                                    contentType = { _, _ -> "app_row" }
                                 ) { index, app ->
                                     PlaylistAppRow(
                                         index = index + 1,

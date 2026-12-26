@@ -20,35 +20,57 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
- * Renders an Android app icon in Silver Chrome monochrome, Quicksilver Theme Tint,
- * or Original Full Color. Bitmaps are cached per drawable instance.
+ * Thread-safe weak cache of rasterized app icon bitmaps and shared color filters.
+ * WeakHashMap ensures bitmaps are retained across LazyColumn recycling and drawer
+ * open/close cycles, while automatically releasing memory when Drawables are GC'd.
  */
-@Composable
-fun AppGlyph(
-    drawable: Drawable?,
-    label: String,
-    iconColorMode: IconColorMode,
-    size: Dp = 28.dp,
-    tint: Color = QuicksilverColors.ChromeHighlight,
-    modifier: Modifier = Modifier
-) {
-    val bitmap: ImageBitmap? = remember(drawable) {
-        drawable?.let {
-            try {
-                it.toBitmap(width = 96, height = 96).asImageBitmap()
-            } catch (_: Throwable) {
-                null
+object AppGlyphCache {
+    private val bitmapCache: MutableMap<Drawable, ImageBitmap> =
+        Collections.synchronizedMap(WeakHashMap())
+
+    private var cachedFilterMode: IconColorMode? = null
+    private var cachedFilterAccent: Color = Color.Unspecified
+    private var cachedFilterBase: Color = Color.Unspecified
+    private var cachedFilter: ColorFilter? = null
+
+    fun getOrCreateBitmap(drawable: Drawable?): ImageBitmap? {
+        if (drawable == null) return null
+        bitmapCache[drawable]?.let { return it }
+        return try {
+            val bmp = drawable.toBitmap(width = 96, height = 96).asImageBitmap()
+            bitmapCache[drawable] = bmp
+            bmp
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun prewarm(drawables: List<Drawable?>) {
+        for (drawable in drawables) {
+            if (drawable != null && !bitmapCache.containsKey(drawable)) {
+                getOrCreateBitmap(drawable)
             }
         }
     }
 
-    val themeAccent = QuicksilverColors.CobaltSpecular
-    val themeBase = QuicksilverColors.CobaltDeep
-
-    val filter = remember(iconColorMode, themeAccent, themeBase) {
-        when (iconColorMode) {
+    fun getColorFilter(
+        mode: IconColorMode,
+        themeAccent: Color,
+        themeBase: Color
+    ): ColorFilter? {
+        if (mode == IconColorMode.ORIGINAL) return null
+        if (cachedFilterMode == mode &&
+            cachedFilterAccent == themeAccent &&
+            cachedFilterBase == themeBase &&
+            cachedFilter != null
+        ) {
+            return cachedFilter
+        }
+        val computed = when (mode) {
             IconColorMode.ORIGINAL -> null
             IconColorMode.SILVER -> {
                 val desat = ColorMatrix().apply { setToSaturation(0f) }
@@ -77,6 +99,36 @@ fun AppGlyph(
                 ColorFilter.colorMatrix(desat)
             }
         }
+        cachedFilterMode = mode
+        cachedFilterAccent = themeAccent
+        cachedFilterBase = themeBase
+        cachedFilter = computed
+        return computed
+    }
+}
+
+/**
+ * Renders an Android app icon in Silver Chrome monochrome, Quicksilver Theme Tint,
+ * or Original Full Color. Bitmaps are pre-warmed and cached via [AppGlyphCache].
+ */
+@Composable
+fun AppGlyph(
+    drawable: Drawable?,
+    label: String,
+    iconColorMode: IconColorMode,
+    size: Dp = 28.dp,
+    tint: Color = QuicksilverColors.ChromeHighlight,
+    modifier: Modifier = Modifier
+) {
+    val bitmap: ImageBitmap? = remember(drawable) {
+        AppGlyphCache.getOrCreateBitmap(drawable)
+    }
+
+    val themeAccent = QuicksilverColors.CobaltSpecular
+    val themeBase = QuicksilverColors.CobaltDeep
+
+    val filter = remember(iconColorMode, themeAccent, themeBase) {
+        AppGlyphCache.getColorFilter(iconColorMode, themeAccent, themeBase)
     }
 
     val fallbackColor = if (iconColorMode == IconColorMode.THEME) themeAccent else tint
