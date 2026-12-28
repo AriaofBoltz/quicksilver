@@ -85,7 +85,7 @@ class AppRepository(private val context: Context) {
         }
 
         result.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
-        AppGlyphCache.prewarm(result.map { it.icon })
+        AppGlyphCache.prewarmRaw(result)
         result
     }
 

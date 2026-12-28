@@ -65,6 +65,7 @@ fun StatusMediaHud(
     onSkipNext: () -> Unit,
     onOpenMediaApp: () -> Unit,
     onOpenSettings: () -> Unit,
+    isVisible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -158,7 +159,10 @@ fun StatusMediaHud(
                                 .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            MiniSpectrumBars(isPlaying = mediaState.isPlaying)
+                            MiniSpectrumBars(
+                                isPlaying = mediaState.isPlaying,
+                                isVisible = isVisible
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = mediaState.tickerLine.uppercase(Locale.getDefault()),
@@ -224,25 +228,31 @@ fun StatusMediaHud(
 @Composable
 private fun MiniSpectrumBars(
     isPlaying: Boolean,
+    isVisible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "eq")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.283185f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "eqPhase"
-    )
+    val phase = if (isPlaying && isVisible) {
+        val transition = rememberInfiniteTransition(label = "eq")
+        val animatedPhase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 6.283185f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "eqPhase"
+        )
+        animatedPhase
+    } else {
+        0f
+    }
 
     Canvas(modifier = modifier.size(width = 16.dp, height = 12.dp)) {
         val barCount = 4
         val gap = 2.dp.toPx()
         val barW = (size.width - gap * (barCount - 1)) / barCount
         for (i in 0 until barCount) {
-            val factor = if (isPlaying) {
+            val factor = if (isPlaying && isVisible) {
                 0.28f + 0.68f * ((kotlin.math.sin(phase + i * 1.4f) + 1f) * 0.5f)
             } else {
                 0.22f

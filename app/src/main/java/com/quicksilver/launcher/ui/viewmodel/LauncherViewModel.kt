@@ -1,6 +1,7 @@
 package com.quicksilver.launcher.ui.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.quicksilver.launcher.QuicksilverApplication
@@ -14,17 +15,47 @@ import com.quicksilver.launcher.model.MediaState
 import com.quicksilver.launcher.model.NotificationItem
 import com.quicksilver.launcher.model.SystemStatusState
 import com.quicksilver.launcher.model.ThemePreset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+@Immutable
+data class DrawerAppsState(
+    val apps: List<AppInfo> = emptyList(),
+    val availableLetters: Set<Char> = emptySet(),
+    val letterIndexMap: Map<Char, Int> = emptyMap()
+)
+
+internal fun buildDrawerAppsState(apps: List<AppInfo>): DrawerAppsState {
+    if (apps.isEmpty()) return DrawerAppsState()
+    val letters = HashSet<Char>(27)
+    val indexMap = HashMap<Char, Int>(27)
+    apps.forEachIndexed { idx, app ->
+        val letter = app.indexLetter
+        letters.add(letter)
+        if (!indexMap.containsKey(letter)) {
+            indexMap[letter] = idx
+        }
+    }
+    return DrawerAppsState(
+        apps = apps,
+        availableLetters = letters,
+        letterIndexMap = indexMap
+    )
+}
 
 data class LauncherUiState(
     val allApps: List<AppInfo> = emptyList(),
     val filteredApps: List<AppInfo> = emptyList(),
+    val drawerAppsState: DrawerAppsState = DrawerAppsState(),
     val hiddenApps: List<AppInfo> = emptyList(),
     val radialApps: List<AppInfo?> = List(6) { null },
     val settings: LauncherSettings = LauncherSettings(),
@@ -114,23 +145,77 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         SystemBundle(media, systemStatus, notifPair.first, notifPair.second)
     }
 
-    val uiState: StateFlow<LauncherUiState> = combine(
+    private val appListConfigFlow = settingsFlow
+        .map { AppListConfig(it.hiddenAppKeys, it.radialSlots, it.radialSlotCount) }
+        .distinctUntilChanged()
+
+    private val derivedAppListsFlow = combine(
         appRepository.apps,
+        appListConfigFlow
+    ) { apps, cfg ->
+        val appByKey = apps.associateBy { it.componentKey }
+        val radialApps = (0 until cfg.radialSlotCount).map { idx ->
+            cfg.radialSlots.getOrNull(idx)?.let { key -> appByKey[key] }
+        }
+        val visibleApps = if (cfg.hiddenAppKeys.isEmpty()) {
+            apps
+        } else {
+            apps.filterNot { it.componentKey in cfg.hiddenAppKeys }
+        }
+        val hiddenApps = if (cfg.hiddenAppKeys.isEmpty()) {
+            emptyList()
+        } else {
+            apps.filter { it.componentKey in cfg.hiddenAppKeys }
+        }
+        DerivedAppLists(
+            allApps = apps,
+            visibleApps = visibleApps,
+            hiddenApps = hiddenApps,
+            radialApps = radialApps,
+            fullDrawerState = buildDrawerAppsState(visibleApps)
+        )
+    }.flowOn(Dispatchers.Default).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = DerivedAppLists()
+    )
+
+    private val searchConfigFlow = combine(
+        searchQuery,
+        settingsFlow.map { it.fuzzySearchEnabled }.distinctUntilChanged()
+    ) { query, fuzzy ->
+        Pair(query, fuzzy)
+    }.distinctUntilChanged()
+
+    private val drawerAppsStateFlow = combine(
+        derivedAppListsFlow,
+        searchConfigFlow
+    ) { lists, (query, fuzzy) ->
+        if (query.isBlank()) {
+            lists.fullDrawerState
+        } else {
+            val ranked = FuzzyMatcher.filterAndRank(
+                items = lists.visibleApps,
+                query = query,
+                fuzzy = fuzzy
+            ) { it.label }
+            buildDrawerAppsState(ranked)
+        }
+    }.flowOn(Dispatchers.Default).distinctUntilChanged()
+
+    private val appBundleFlow = combine(
+        derivedAppListsFlow,
+        drawerAppsStateFlow
+    ) { lists, drawerState ->
+        Pair(lists, drawerState)
+    }
+
+    val uiState: StateFlow<LauncherUiState> = combine(
+        appBundleFlow,
         settingsFlow,
         systemBundleFlow,
         uiFlagsFlow
-    ) { apps, settings, sys, flags ->
-        val appByKey = apps.associateBy { it.componentKey }
-        val radialApps = (0 until settings.radialSlotCount).map { idx ->
-            settings.radialSlots.getOrNull(idx)?.let { key -> appByKey[key] }
-        }
-        val visibleApps = apps.filterNot { it.componentKey in settings.hiddenAppKeys }
-        val hiddenApps = apps.filter { it.componentKey in settings.hiddenAppKeys }
-        val filtered = FuzzyMatcher.filterAndRank(
-            items = visibleApps,
-            query = flags.searchQuery,
-            fuzzy = settings.fuzzySearchEnabled
-        ) { it.label }
+    ) { (lists, drawerState), settings, sys, flags ->
         val darkActive = if (settings.autoDarkModeSchedule) {
             flags.isAutoDarkWindowActive
         } else {
@@ -138,10 +223,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
 
         LauncherUiState(
-            allApps = apps,
-            filteredApps = filtered,
-            hiddenApps = hiddenApps,
-            radialApps = radialApps,
+            allApps = lists.allApps,
+            filteredApps = drawerState.apps,
+            drawerAppsState = drawerState,
+            hiddenApps = lists.hiddenApps,
+            radialApps = lists.radialApps,
             settings = settings,
             isDarkModeActive = darkActive,
             mediaState = sys.media,
@@ -398,6 +484,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         isQuickAccessOpen.value = false
         closeDrawer()
     }
+
+    private data class AppListConfig(
+        val hiddenAppKeys: Set<String>,
+        val radialSlots: List<String?>,
+        val radialSlotCount: Int
+    )
+
+    private data class DerivedAppLists(
+        val allApps: List<AppInfo> = emptyList(),
+        val visibleApps: List<AppInfo> = emptyList(),
+        val hiddenApps: List<AppInfo> = emptyList(),
+        val radialApps: List<AppInfo?> = List(6) { null },
+        val fullDrawerState: DrawerAppsState = DrawerAppsState()
+    )
 
     private data class SystemBundle(
         val media: MediaState,

@@ -35,12 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.quicksilver.launcher.ui.components.AppGlyphCache
 import com.quicksilver.launcher.ui.components.FpsOverlay
 import com.quicksilver.launcher.ui.home.HomeScreen
 import com.quicksilver.launcher.ui.settings.SettingsOverlay
 import com.quicksilver.launcher.ui.settings.SlotPickerSheet
+import com.quicksilver.launcher.ui.theme.QuicksilverColors
 import com.quicksilver.launcher.ui.theme.QuicksilverTheme
 import com.quicksilver.launcher.ui.viewmodel.LauncherViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -105,6 +109,26 @@ class MainActivity : ComponentActivity() {
                 customFrameValue = uiState.settings.customFrameValue,
                 darkMode = uiState.isDarkModeActive
             ) {
+                val iconAccent = QuicksilverColors.CobaltSpecular
+                val iconBase = QuicksilverColors.CobaltDeep
+                LaunchedEffect(
+                    uiState.allApps,
+                    uiState.settings.showDrawerIcons,
+                    uiState.settings.iconColorMode,
+                    iconAccent,
+                    iconBase
+                ) {
+                    if (uiState.allApps.isNotEmpty() && uiState.settings.showDrawerIcons) {
+                        withContext(Dispatchers.Default) {
+                            AppGlyphCache.prewarmTinted(
+                                apps = uiState.allApps,
+                                mode = uiState.settings.iconColorMode,
+                                themeAccent = iconAccent,
+                                themeBase = iconBase
+                            )
+                        }
+                    }
+                }
 
                 // Intercept back navigation so launcher never exits to a blank stack
                 BackHandler(enabled = true) {

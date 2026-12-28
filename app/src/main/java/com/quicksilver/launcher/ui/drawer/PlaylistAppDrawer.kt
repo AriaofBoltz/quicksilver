@@ -32,13 +32,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,12 +54,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,14 +69,41 @@ import androidx.compose.ui.unit.sp
 import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
+import com.quicksilver.launcher.ui.components.AppGlyphCache
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
+import com.quicksilver.launcher.ui.components.ChamferedShape
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
 import com.quicksilver.launcher.ui.components.HideGlyphIcon
 import com.quicksilver.launcher.ui.components.InfoGlyphIcon
 import com.quicksilver.launcher.ui.components.SearchGlyphIcon
 import com.quicksilver.launcher.ui.components.UninstallGlyphIcon
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
+import com.quicksilver.launcher.ui.viewmodel.DrawerAppsState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private val INDEX_LABELS = Array(1000) { i -> "${i.toString().padStart(2, '0')}." }
+
+internal fun formatRowIndex(index: Int): String {
+    return if (index in 0 until INDEX_LABELS.size) INDEX_LABELS[index] else "$index."
+}
+
+@Stable
+private class ScrubberUiState {
+    var activeLetter by mutableStateOf<Char?>(null)
+}
+
+@Immutable
+private data class DrawerRowStyle(
+    val indexStyle: TextStyle,
+    val topMatchIndexStyle: TextStyle,
+    val labelStyle: TextStyle,
+    val topMatchLabelStyle: TextStyle,
+    val topMatchBackground: Color,
+    val themeAccent: Color,
+    val themeBase: Color,
+    val fallbackFilter: ColorFilter?
+)
 
 /**
  * Kaolla2 Playlist Editor–inspired App Drawer:
@@ -84,7 +115,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistAppDrawer(
-    apps: List<AppInfo>,
+    drawerAppsState: DrawerAppsState,
     searchQuery: String,
     focusSearchOnOpen: Boolean,
     showDrawerIcons: Boolean,
@@ -97,24 +128,75 @@ fun PlaylistAppDrawer(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val apps = drawerAppsState.apps
+    val availableLetters = drawerAppsState.availableLetters
+    val letterIndexMap = drawerAppsState.letterIndexMap
+
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
 
-    var scrubbingLetter by remember { mutableStateOf<Char?>(null) }
+    val scrubState = remember { ScrubberUiState() }
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
     var actionTargetApp by remember { mutableStateOf<AppInfo?>(null) }
 
-    val availableLetters = remember(apps) {
-        apps.map { it.indexLetter }.toSet()
+    val chromeBright = QuicksilverColors.ChromeBright
+    val chromeHighlight = QuicksilverColors.ChromeHighlight
+    val chromeMid = QuicksilverColors.ChromeMid
+    val headerBrush = remember(chromeBright, chromeHighlight, chromeMid) {
+        Brush.horizontalGradient(
+            colors = listOf(chromeBright, chromeHighlight, chromeMid)
+        )
+    }
+    val headerShape = remember {
+        ChamferedShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 0.dp)
+    }
+    val searchBarShape = remember {
+        ChamferedShape(topStart = 0.dp, topEnd = 0.dp, bottomEnd = 12.dp, bottomStart = 12.dp)
     }
 
-    val letterIndexMap = remember(apps) {
-        buildMap<Char, Int> {
-            apps.forEachIndexed { idx, app ->
-                putIfAbsent(app.indexLetter, idx)
-            }
+    val typography = MaterialTheme.typography
+    val textMuted = QuicksilverColors.TextMuted
+    val textPrimary = QuicksilverColors.TextPrimary
+    val accentFocus = QuicksilverColors.AccentFocus
+    val activeRowHighlight = QuicksilverColors.ActiveRowHighlight
+    val themeAccent = QuicksilverColors.CobaltSpecular
+    val themeBase = QuicksilverColors.CobaltDeep
+    val rowStyle = remember(
+        typography,
+        textMuted,
+        textPrimary,
+        chromeHighlight,
+        accentFocus,
+        activeRowHighlight,
+        iconColorMode,
+        themeAccent,
+        themeBase
+    ) {
+        DrawerRowStyle(
+            indexStyle = typography.labelSmall.copy(color = textMuted),
+            topMatchIndexStyle = typography.labelSmall.copy(color = accentFocus),
+            labelStyle = typography.bodyLarge.copy(fontSize = 15.sp, color = textPrimary),
+            topMatchLabelStyle = typography.bodyLarge.copy(fontSize = 15.sp, color = chromeHighlight),
+            topMatchBackground = activeRowHighlight.copy(alpha = 0.55f),
+            themeAccent = themeAccent,
+            themeBase = themeBase,
+            fallbackFilter = AppGlyphCache.getColorFilter(iconColorMode, themeAccent, themeBase)
+        )
+    }
+
+    val onRowClick = remember(onLaunchApp, haptic) {
+        { app: AppInfo ->
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onLaunchApp(app)
+        }
+    }
+    val onRowLongClick = remember(haptic) {
+        { app: AppInfo ->
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            actionTargetApp = app
         }
     }
 
@@ -138,15 +220,14 @@ fun PlaylistAppDrawer(
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         ChamferedCobaltPanel(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(),
+            modifier = Modifier.fillMaxSize(),
             topStartChamfer = 16.dp,
             topEndChamfer = 16.dp,
             bottomEndChamfer = 14.dp,
             bottomStartChamfer = 14.dp,
             bezelWidth = 2.5.dp,
-            panelAlpha = 0.94f
+            panelAlpha = 0.94f,
+            clipContent = false
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // 1. Etched Metallic Chrome Header Bar (Kaolla2 "PLAYLIST EDITOR" nod)
@@ -154,15 +235,8 @@ fun PlaylistAppDrawer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(32.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    QuicksilverColors.ChromeBright,
-                                    QuicksilverColors.ChromeHighlight,
-                                    QuicksilverColors.ChromeMid
-                                )
-                            )
-                        )
+                        .clip(headerShape)
+                        .background(headerBrush)
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -204,6 +278,7 @@ fun PlaylistAppDrawer(
                             )
                         }
                     } else {
+                        val isSearching = searchQuery.isNotBlank()
                         Row(modifier = Modifier.fillMaxSize()) {
                             LazyColumn(
                                 state = listState,
@@ -227,71 +302,48 @@ fun PlaylistAppDrawer(
                                         app = app,
                                         showIcon = showDrawerIcons,
                                         iconColorMode = iconColorMode,
-                                        isTopSearchMatch = searchQuery.isNotBlank() && index == 0,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onLaunchApp(app)
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            actionTargetApp = app
-                                        }
+                                        isTopSearchMatch = isSearching && index == 0,
+                                        rowStyle = rowStyle,
+                                        onRowClick = onRowClick,
+                                        onRowLongClick = onRowLongClick
                                     )
                                 }
                             }
 
-                            if (searchQuery.isBlank()) {
+                            if (!isSearching) {
                                 AlphabetScrubber(
                                     availableLetters = availableLetters,
-                                    activeLetter = scrubbingLetter,
+                                    activeLetterProvider = { scrubState.activeLetter },
                                     onLetterSelected = { letter ->
-                                        scrubbingLetter = letter
+                                        scrubState.activeLetter = letter
                                         val targetIdx = letterIndexMap[letter]
                                             ?: apps.indexOfFirst { it.indexLetter >= letter }
                                                 .takeIf { it >= 0 }
                                         if (targetIdx != null) {
-                                            coroutineScope.launch {
+                                            scrollJob?.cancel()
+                                            scrollJob = coroutineScope.launch {
                                                 listState.scrollToItem(targetIdx)
                                             }
                                         }
                                     },
-                                    onScrubEnd = { scrubbingLetter = null }
+                                    onScrubEnd = { scrubState.activeLetter = null }
                                 )
                             }
                         }
                     }
 
-                    // Floating letter callout while scrubbing
-                    if (scrubbingLetter != null) {
-                        ChamferedCobaltPanel(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(68.dp),
-                            topStartChamfer = 12.dp,
-                            topEndChamfer = 12.dp,
-                            bottomEndChamfer = 12.dp,
-                            bottomStartChamfer = 12.dp,
-                            bezelWidth = 2.dp,
-                            panelAlpha = 0.96f
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = scrubbingLetter.toString(),
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = QuicksilverColors.AccentFocus
-                                )
-                            }
-                        }
-                    }
+                    // Floating letter callout while scrubbing (isolated scope so drawer never recomposes)
+                    ScrubCalloutOverlay(
+                        letterProvider = { scrubState.activeLetter },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
 
                 // 3. Bottom Command Search Bar (Y2K volt-accent focus outline)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(searchBarShape)
                         .background(QuicksilverColors.CobaltDeep.copy(alpha = 0.95f))
                         .border(
                             width = 1.dp,
@@ -299,7 +351,8 @@ fun PlaylistAppDrawer(
                                 QuicksilverColors.AccentFocus.copy(alpha = 0.85f)
                             } else {
                                 QuicksilverColors.DividerCobalt
-                            }
+                            },
+                            shape = searchBarShape
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -609,6 +662,34 @@ private fun AppActionMenuItem(
     }
 }
 
+@Composable
+private fun ScrubCalloutOverlay(
+    letterProvider: () -> Char?,
+    modifier: Modifier = Modifier
+) {
+    val letter = letterProvider() ?: return
+    ChamferedCobaltPanel(
+        modifier = modifier.size(68.dp),
+        topStartChamfer = 12.dp,
+        topEndChamfer = 12.dp,
+        bottomEndChamfer = 12.dp,
+        bottomStartChamfer = 12.dp,
+        bezelWidth = 2.dp,
+        panelAlpha = 0.96f
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = letter.toString(),
+                style = MaterialTheme.typography.displaySmall,
+                color = QuicksilverColors.AccentFocus
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistAppRow(
@@ -617,30 +698,32 @@ private fun PlaylistAppRow(
     showIcon: Boolean,
     iconColorMode: IconColorMode,
     isTopSearchMatch: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit
+    rowStyle: DrawerRowStyle,
+    onRowClick: (AppInfo) -> Unit,
+    onRowLongClick: (AppInfo) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(42.dp)
             .then(
                 if (isTopSearchMatch) {
-                    Modifier.background(QuicksilverColors.ActiveRowHighlight.copy(alpha = 0.55f))
+                    Modifier.background(rowStyle.topMatchBackground)
                 } else {
                     Modifier
                 }
             )
             .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
+                onClick = { onRowClick(app) },
+                onLongClick = { onRowLongClick(app) }
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "${index.toString().padStart(2, '0')}.",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isTopSearchMatch) QuicksilverColors.AccentFocus else QuicksilverColors.TextMuted,
+        BasicText(
+            text = formatRowIndex(index),
+            style = if (isTopSearchMatch) rowStyle.topMatchIndexStyle else rowStyle.indexStyle,
+            maxLines = 1,
             modifier = Modifier.width(30.dp)
         )
 
@@ -649,15 +732,18 @@ private fun PlaylistAppRow(
                 drawable = app.icon,
                 label = app.label,
                 iconColorMode = iconColorMode,
-                size = 20.dp
+                size = 20.dp,
+                cacheKey = app.componentKey,
+                themeAccentOverride = rowStyle.themeAccent,
+                themeBaseOverride = rowStyle.themeBase,
+                preResolvedFilter = rowStyle.fallbackFilter
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
 
-        Text(
+        BasicText(
             text = app.label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-            color = if (isTopSearchMatch) QuicksilverColors.ChromeHighlight else QuicksilverColors.TextPrimary,
+            style = if (isTopSearchMatch) rowStyle.topMatchLabelStyle else rowStyle.labelStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

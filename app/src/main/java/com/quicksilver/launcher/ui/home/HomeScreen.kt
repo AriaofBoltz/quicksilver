@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.model.AppInfo
@@ -120,6 +121,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer()
                 .then(
                     if (uiState.settings.customStatusBarEnabled) {
                         Modifier.windowInsetsPadding(
@@ -174,7 +176,8 @@ fun HomeScreen(
                     onSkipPrev = onSkipPrev,
                     onSkipNext = onSkipNext,
                     onOpenMediaApp = onOpenMediaApp,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    isVisible = !uiState.isDrawerOpen && !uiState.isQuickAccessOpen
                 )
             }
 
@@ -273,7 +276,7 @@ fun HomeScreen(
             ) + fadeOut(animationSpec = tween(durationMillis = 75))
         ) {
             PlaylistAppDrawer(
-                apps = uiState.filteredApps,
+                drawerAppsState = uiState.drawerAppsState,
                 searchQuery = uiState.searchQuery,
                 focusSearchOnOpen = uiState.focusSearchOnOpen,
                 showDrawerIcons = uiState.settings.showDrawerIcons,

@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import com.quicksilver.launcher.model.AppInfo
 import com.quicksilver.launcher.model.IconColorMode
 import com.quicksilver.launcher.ui.components.AppGlyph
 import com.quicksilver.launcher.ui.components.ChamferedCobaltPanel
+import com.quicksilver.launcher.ui.components.ChamferedShape
 import com.quicksilver.launcher.ui.components.CloseGlyphIcon
 import com.quicksilver.launcher.ui.components.SearchGlyphIcon
 import com.quicksilver.launcher.ui.theme.QuicksilverColors
@@ -67,13 +69,17 @@ fun SlotPickerSheet(
             .imePadding()
             .padding(horizontal = 20.dp, vertical = 32.dp)
     ) {
+        val headerShape = remember {
+            ChamferedShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 0.dp)
+        }
         ChamferedCobaltPanel(
             modifier = Modifier.fillMaxSize(),
             topStartChamfer = 16.dp,
             topEndChamfer = 16.dp,
             bottomEndChamfer = 14.dp,
             bottomStartChamfer = 14.dp,
-            panelAlpha = 0.96f
+            panelAlpha = 0.96f,
+            clipContent = false
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
@@ -81,6 +87,7 @@ fun SlotPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(32.dp)
+                        .clip(headerShape)
                         .background(
                             Brush.horizontalGradient(
                                 colors = listOf(
@@ -152,7 +159,11 @@ fun SlotPickerSheet(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = 6.dp, horizontal = 10.dp)
                 ) {
-                    items(items = filtered, key = { it.componentKey }) { app ->
+                    items(
+                        items = filtered,
+                        key = { it.componentKey },
+                        contentType = { "slot_picker_row" }
+                    ) { app ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -164,7 +175,8 @@ fun SlotPickerSheet(
                                 drawable = app.icon,
                                 label = app.label,
                                 iconColorMode = iconColorMode,
-                                size = 24.dp
+                                size = 24.dp,
+                                cacheKey = app.componentKey
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(

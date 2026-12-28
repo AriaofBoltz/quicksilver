@@ -13,15 +13,12 @@ data class AppInfo(
     val userHandle: UserHandle,
     val icon: Drawable?
 ) {
-    val componentKey: String
-        get() = "$packageName/$activityName"
+    val componentKey: String = "$packageName/$activityName"
 
-    val componentName: ComponentName
-        get() = ComponentName(packageName, activityName)
+    val componentName: ComponentName = ComponentName(packageName, activityName)
 
-    val indexLetter: Char
-        get() {
-            val first = label.trim().firstOrNull()?.uppercaseChar() ?: '#'
-            return if (first in 'A'..'Z') first else '#'
-        }
+    val indexLetter: Char = run {
+        val first = label.trim().firstOrNull()?.uppercaseChar() ?: '#'
+        if (first in 'A'..'Z') first else '#'
+    }
 }
