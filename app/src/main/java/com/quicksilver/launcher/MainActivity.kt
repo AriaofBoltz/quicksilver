@@ -3,6 +3,7 @@ package com.quicksilver.launcher
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -52,8 +54,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode =
+            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+            val hideStatus = viewModel.uiState.value.settings.customStatusBarEnabled
+            if (hideStatus && insets.isVisible(WindowInsetsCompat.Type.statusBars())) {
+                syncSystemStatusBar(hide = true)
+            }
+            ViewCompat.onApplyWindowInsets(view, insets)
         }
         hideSystemStatusBar()
 

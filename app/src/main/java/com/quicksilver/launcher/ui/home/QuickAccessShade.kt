@@ -163,10 +163,13 @@ fun QuickAccessShade(
             .then(
                 if (respectSystemStatusBar) {
                     Modifier.windowInsetsPadding(
-                        WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
+                        WindowInsets.statusBars.union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     )
                 } else {
-                    Modifier.displayCutoutPadding()
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    )
                 }
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.quicksilver.launcher.model.NetworkKind
 import com.quicksilver.launcher.model.RingerState
@@ -46,7 +48,8 @@ fun QuicksilverStatusBar(
     systemStatus: SystemStatusState,
     notificationCount: Int,
     onOpenQuickAccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 28.dp
 ) {
     val haptic = LocalHapticFeedback.current
     var clockText by remember { mutableStateOf("") }
@@ -62,7 +65,7 @@ fun QuicksilverStatusBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .heightIn(min = minHeight)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onOpenQuickAccess()

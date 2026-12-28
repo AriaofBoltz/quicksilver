@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,14 +114,17 @@ fun HomeScreen(
             }
     ) {
         // Main sparse Home layout
-        val topPadding = if (uiState.settings.customStatusBarEnabled) 4.dp else 10.dp
         val systemTopInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+        val cutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+        val topPadding = if (uiState.settings.customStatusBarEnabled) 4.dp else 10.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
                     if (uiState.settings.customStatusBarEnabled) {
-                        Modifier
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                        )
                     } else {
                         Modifier.windowInsetsPadding(systemTopInsets.only(WindowInsetsSides.Top))
                     }
@@ -158,7 +162,8 @@ fun HomeScreen(
                         } else {
                             0
                         },
-                        onOpenQuickAccess = onOpenQuickAccess
+                        onOpenQuickAccess = onOpenQuickAccess,
+                        minHeight = cutoutTopPadding.coerceAtLeast(28.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }

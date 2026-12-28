@@ -315,12 +315,17 @@ class SystemControlsBridge(private val context: Context) {
         val volFrac = (curVol.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
 
         val canWrite = Settings.System.canWrite(context)
-        val brightness = try {
+        val floatBrightness = try {
+            Settings.System.getFloat(context.contentResolver, SCREEN_BRIGHTNESS_FLOAT, -1f)
+        } catch (_: Throwable) {
+            -1f
+        }
+        val intBrightness = try {
             Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
         } catch (_: Throwable) {
             128
         }
-        val brightFrac = (brightness / 255f).coerceIn(0f, 1f)
+        val brightFrac = normalizeBrightnessFraction(floatBrightness, intBrightness)
 
         _statusState.update {
             it.copy(
@@ -464,6 +469,16 @@ class SystemControlsBridge(private val context: Context) {
                     Settings.System.SCREEN_BRIGHTNESS,
                     target
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || isSamsungDevice()) {
+                    try {
+                        Settings.System.putFloat(
+                            context.contentResolver,
+                            SCREEN_BRIGHTNESS_FLOAT,
+                            clamped
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
             } catch (_: Throwable) {
             }
         }
@@ -481,30 +496,26 @@ class SystemControlsBridge(private val context: Context) {
     }
 
     fun openInternetPanel() {
-        try {
-            val intent = Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Throwable) {
-            openActionSettings(Settings.ACTION_WIFI_SETTINGS)
-        }
+        openFirstResolvableSettings(internetSettingsActions(isSamsungDevice()))
     }
 
     fun openMobileDataPanel() {
-        try {
-            val intent = Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (_: Throwable) {
-            openActionSettings(Settings.ACTION_DATA_ROAMING_SETTINGS)
-        }
+        openFirstResolvableSettings(mobileDataSettingsActions(isSamsungDevice()))
     }
 
     fun openBluetoothSettings() = openActionSettings(Settings.ACTION_BLUETOOTH_SETTINGS)
 
     fun openSystemSettings() = openActionSettings(Settings.ACTION_SETTINGS)
+
+    private fun openFirstResolvableSettings(actions: List<String>) {
+        for (action in actions) {
+            try {
+                context.startActivity(Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                return
+            } catch (_: Throwable) {
+            }
+        }
+    }
 
     private fun openActionSettings(action: String) {
         try {
@@ -514,12 +525,58 @@ class SystemControlsBridge(private val context: Context) {
     }
 
     companion object {
+        private const val SCREEN_BRIGHTNESS_FLOAT = "screen_brightness_float"
         private const val OVERRIDE_NONE = 0
         private const val OVERRIDE_LTE_CA = 1
         private const val OVERRIDE_LTE_ADVANCED_PRO = 2
         private const val OVERRIDE_NR_NSA = 3
         private const val OVERRIDE_NR_NSA_MMWAVE = 4
         private const val OVERRIDE_NR_ADVANCED = 5
+
+        internal fun isSamsungDevice(manufacturer: String = Build.MANUFACTURER): Boolean =
+            manufacturer.equals("samsung", ignoreCase = true)
+
+        internal fun normalizeBrightnessFraction(floatBrightness: Float, intBrightness: Int): Float {
+            if (floatBrightness in 0f..1f) {
+                return floatBrightness.coerceIn(0f, 1f)
+            }
+            val scale = when {
+                intBrightness > 1023 -> 4095f
+                intBrightness > 255 -> 1023f
+                else -> 255f
+            }
+            return (intBrightness / scale).coerceIn(0f, 1f)
+        }
+
+        internal fun internetSettingsActions(isSamsung: Boolean): List<String> =
+            if (isSamsung) {
+                listOf(
+                    Settings.Panel.ACTION_WIFI,
+                    Settings.ACTION_WIFI_SETTINGS,
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+                )
+            } else {
+                listOf(
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                    Settings.ACTION_WIFI_SETTINGS
+                )
+            }
+
+        internal fun mobileDataSettingsActions(isSamsung: Boolean): List<String> =
+            if (isSamsung) {
+                listOf(
+                    Settings.ACTION_DATA_USAGE_SETTINGS,
+                    Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+                    Settings.ACTION_WIRELESS_SETTINGS,
+                    Settings.ACTION_DATA_ROAMING_SETTINGS
+                )
+            } else {
+                listOf(
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                    Settings.ACTION_DATA_USAGE_SETTINGS,
+                    Settings.ACTION_DATA_ROAMING_SETTINGS
+                )
+            }
 
         fun mapCellularTag(networkType: Int, overrideNetworkType: Int = OVERRIDE_NONE): String {
             if (overrideNetworkType == OVERRIDE_NR_NSA ||
